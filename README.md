@@ -8,6 +8,6 @@ Welcome to the HumbleBee project repository! We are building a remotely controll
 ## 🚀 What it does: 
 * **🕹️ Remote Control:** Toggle between **Pollen Collection** and **Free Passage** modes on the fly.
 * **🚦 Bee Traffic Monitoring:** Monitors bee traffic at the entrance.
-* **💕 CO2 Monitoring:** Keeps and eye on indoor hive air quality for happy, healthy bees.
+* **💕 CO2 Monitoring:** Keeps an eye on indoor hive air quality for happy, healthy bees.
 
 > Built with caffeine and respect for nature by our student team. 🌻
