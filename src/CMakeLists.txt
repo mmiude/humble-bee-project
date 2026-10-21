@@ -24,6 +24,8 @@ add_executable(${ProjectName}
         motor/MotorOptoForkPair.h
         motor/MotorUnitController.cpp
         motor/MotorUnitController.h
+        GPIOPin/GPIOPin.cpp
+        GPIOPin/GPIOPin.h
 
         #        modbus/nanomodbus.h
 #        modbus/nanomodbus.c
@@ -47,6 +49,8 @@ target_include_directories(${ProjectName} PRIVATE
         #modbus
         uart
         i2c
+        GPIOPin
+        motor
         #display
         #ipstack
 )
