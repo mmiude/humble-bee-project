@@ -18,8 +18,14 @@ add_executable(${ProjectName}
 
         uart/PicoOsUart.cpp
         uart/PicoOsUart.h
+        motor/StepperMotor.cpp
+        motor/StepperMotor.h
+        motor/MotorOptoForkPair.cpp
+        motor/MotorOptoForkPair.h
+        motor/MotorUnitController.cpp
+        motor/MotorUnitController.h
 
-#        modbus/nanomodbus.h
+        #        modbus/nanomodbus.h
 #        modbus/nanomodbus.c
 #        modbus/ModbusRegister.cpp
 #        modbus/ModbusRegister.h

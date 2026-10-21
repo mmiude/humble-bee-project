@@ -1,0 +1,13 @@
+//
+// Created by Mmiud on 10/21/2026.
+//
+
+#ifndef HUMBLE_BEE_PROJECT_MOTOROPTOFORKPAIR_H
+#define HUMBLE_BEE_PROJECT_MOTOROPTOFORKPAIR_H
+
+
+class MotorOptoForkPair {
+};
+
+
+#endif //HUMBLE_BEE_PROJECT_MOTOROPTOFORKPAIR_H

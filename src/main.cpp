@@ -28,6 +28,7 @@ static void callback_function(uint gpio_num, uint32_t events) {
     BaseType_t xHigerPriorityTaskWoken = pdFALSE;
 
     if (gpio_get(gpio_num) == 1) xSemaphoreGive(count_trigger);
+    else printf("triggered as 0\n");
 
     portYIELD_FROM_ISR(xHigerPriorityTaskWoken);
 }
@@ -45,6 +46,7 @@ void dummy_task(void *params) {
     gpio_set_irq_enabled(gpio_pin, GPIO_IRQ_EDGE_RISE, true);
 
     while (true) {
+        std::cout << "GPIO: " << gpio_get(gpio_pin) << std::endl;
         if (xSemaphoreTake (count_trigger, portMAX_DELAY) == pdTRUE) {
             std::cout << "Bee count: " << ++bee_count << std::endl;
         }

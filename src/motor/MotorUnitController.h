@@ -1,0 +1,13 @@
+//
+// Created by Mmiud on 10/21/2026.
+//
+
+#ifndef HUMBLE_BEE_PROJECT_MOTORUNITCONTROLLER_H
+#define HUMBLE_BEE_PROJECT_MOTORUNITCONTROLLER_H
+
+
+class MotorUnitController {
+};
+
+
+#endif //HUMBLE_BEE_PROJECT_MOTORUNITCONTROLLER_H
