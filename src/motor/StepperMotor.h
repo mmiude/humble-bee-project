@@ -7,6 +7,8 @@
 
 #include "GPIOPin.h"
 #include "FreeRTOS.h"
+#include "task.h"
+#include "projdefs.h"
 #include <cstdint>
 
 class StepperMotor {

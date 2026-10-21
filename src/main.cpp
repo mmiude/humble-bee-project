@@ -5,6 +5,8 @@
 #include "semphr.h"
 #include "hardware/gpio.h"
 #include "pico/stdlib.h"
+#include "MotorOptoForkPair.h"
+
 
 
 #include "hardware/timer.h"
@@ -22,34 +24,42 @@ void vApplicationStackOverflowHook( TaskHandle_t xTask, char * pcTaskName ) {
 }
 }
 
-SemaphoreHandle_t count_trigger;
-
-static void callback_function(uint gpio_num, uint32_t events) {
-    BaseType_t xHigerPriorityTaskWoken = pdFALSE;
-
-    if (gpio_get(gpio_num) == 1) xSemaphoreGive(count_trigger);
-    else printf("triggered as 0\n");
-
-    portYIELD_FROM_ISR(xHigerPriorityTaskWoken);
-}
 
 void dummy_task(void *params) {
 
-    uint bee_count = 0;
-    const uint gpio_pin = 16;
+    //const uint opto_gpio_pin = 16;
+    int sw_0 = 9;
+    int sw_2 = 7;
+    int sw_1 = 8;
 
-    gpio_init(gpio_pin);
-    gpio_set_dir(gpio_pin, GPIO_IN);
-    gpio_pull_up(gpio_pin);
+    gpio_init(sw_0);
+    gpio_set_dir(sw_0, GPIO_IN);
+    gpio_pull_up(sw_0);
 
-    gpio_set_irq_enabled_with_callback(gpio_pin, GPIO_IRQ_EDGE_RISE, true, callback_function);
-    gpio_set_irq_enabled(gpio_pin, GPIO_IRQ_EDGE_RISE, true);
+    gpio_init(sw_2);
+    gpio_set_dir(sw_2, GPIO_IN);
+    gpio_pull_up(sw_2);
+
+    gpio_init(sw_1);
+    gpio_set_dir(sw_1, GPIO_IN);
+    gpio_pull_up(sw_1);
+
+    MotorOptoForkPair motor(2, 3, 6, 13, 16);
 
     while (true) {
-        std::cout << "GPIO: " << gpio_get(gpio_pin) << std::endl;
-        if (xSemaphoreTake (count_trigger, portMAX_DELAY) == pdTRUE) {
-            std::cout << "Bee count: " << ++bee_count << std::endl;
+        if (!gpio_get(sw_0)) {
+            while (!gpio_get(sw_0));
+            motor.calibrate();
         }
+        if (!gpio_get(sw_2)) {
+            while (!gpio_get(sw_2));
+            motor.move(1000, true);
+        }
+        if (!gpio_get(sw_1)) {
+            while (!gpio_get(sw_1));
+            motor.move(1000, false);
+        }
+        vTaskDelay(pdMS_TO_TICKS(500));
     }
 }
 
@@ -61,7 +71,6 @@ int main()
 
     printf("\nBoot\n");
 
-    count_trigger = xSemaphoreCreateBinary();
     xTaskCreate(dummy_task, "DUMMY", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
 
     vTaskStartScheduler();
