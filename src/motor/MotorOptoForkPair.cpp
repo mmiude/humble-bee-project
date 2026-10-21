@@ -18,7 +18,7 @@ bool MotorOptoForkPair::calibrate() {
     bool edgeDetected = false;
     int lastState = optoFork();
 
-    if (lastState == 0) motor.runMotor(2000, false); // needs to be tested.
+    if (lastState == 0) motor.runMotor(2000, false); // needs to be tested. idea if the wedge is on the opto fork when started...
 
     while (edgeDetectionCount < 3) {
         motor.runMotor(1, true);
