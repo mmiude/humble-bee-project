@@ -7,7 +7,6 @@
 MotorUnitController::MotorUnitController(std::unique_ptr<MotorOptoForkPair>entrance, std::unique_ptr<MotorOptoForkPair>sample, const int compartmentCount, const float wedgePortion) :
 entranceDisk(std::move(entrance)), samplingCompartment(std::move(sample)), samplingCompartmentCount(compartmentCount), entranceDiskWedgePortion(wedgePortion) {
 
-    currentState = State::Idle;
     currentEntranceMode = EntranceMode::Unknown;
     currentSamplingCompartment = 0;
 }

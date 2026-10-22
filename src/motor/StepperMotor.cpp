@@ -4,7 +4,7 @@
 
 #include "StepperMotor.h"
 
-StepperMotor::StepperMotor(uint8_t pin1, uint8_t pin2, uint8_t pin3, uint8_t pin4) : pin_1(pin1, false, false, false),
+StepperMotor::StepperMotor(const uint8_t pin1, const uint8_t pin2, const uint8_t pin3, const uint8_t pin4) : pin_1(pin1, false, false, false),
 pin_2(pin2, false, false, false), pin_3(pin3, false, false, false), pin_4(pin4, false, false, false) {
 
     pin_1(false);

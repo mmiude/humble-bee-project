@@ -22,21 +22,11 @@ public:
     void switchSamplingCompartment();
     void resetSamplingCompartment();
 
-    enum class State {
-        Idle,
-        Calibrating,
-        Rotating,
-        Error
-    };
-
-
 private:
     std::unique_ptr<MotorOptoForkPair>entranceDisk;
     std::unique_ptr<MotorOptoForkPair>samplingCompartment;
     int samplingCompartmentCount;
     float entranceDiskWedgePortion;
-
-    State currentState;
     EntranceMode currentEntranceMode;
     int currentSamplingCompartment;
 };
