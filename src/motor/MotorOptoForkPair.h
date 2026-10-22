@@ -25,7 +25,7 @@ private:
 
     bool calibrated;
     int totalStepCount;
-    int currentStep;
+    //int currentStep;
 };
 
 

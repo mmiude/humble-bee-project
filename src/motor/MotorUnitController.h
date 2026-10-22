@@ -11,7 +11,7 @@
 
 class MotorUnitController {
 public:
-    MotorUnitController(std::unique_ptr<MotorOptoForkPair>entrance, std::unique_ptr<MotorOptoForkPair>sample, int compartmentCount, int wedgePortion);
+    MotorUnitController(std::unique_ptr<MotorOptoForkPair>entrance, std::unique_ptr<MotorOptoForkPair>sample, int compartmentCount, float wedgePortion);
     ~MotorUnitController() = default;
 
     bool calibrateAll();
@@ -34,7 +34,7 @@ private:
     std::unique_ptr<MotorOptoForkPair>entranceDisk;
     std::unique_ptr<MotorOptoForkPair>samplingCompartment;
     int samplingCompartmentCount;
-    int entranceDiskWedgePortion;
+    float entranceDiskWedgePortion;
 
     State currentState;
     EntranceMode currentEntranceMode;

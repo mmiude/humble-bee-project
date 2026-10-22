@@ -1,11 +1,13 @@
 #include <iostream>
 #include <sstream>
+#include <memory>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
 #include "hardware/gpio.h"
 #include "pico/stdlib.h"
 #include "MotorOptoForkPair.h"
+#include "MotorUnitController.h"
 
 
 
@@ -44,20 +46,24 @@ void dummy_task(void *params) {
     gpio_set_dir(sw_1, GPIO_IN);
     gpio_pull_up(sw_1);
 
-    MotorOptoForkPair motor(2, 3, 6, 13, 16);
+    //MotorOptoForkPair motor(2, 3, 6, 13, 16);
+    auto samplingComp = std::make_unique<MotorOptoForkPair>(2, 3, 6, 13, 16);
+    auto entranceDisk = std::make_unique<MotorOptoForkPair>(22, 21, 20, 19, 18);
+
+    MotorUnitController motorController((std::move(entranceDisk)), (std::move(samplingComp)), 6, 0.20);
 
     while (true) {
         if (!gpio_get(sw_0)) {
             while (!gpio_get(sw_0));
-            motor.calibrate();
+            motorController.calibrateSamplingCompartment();
         }
         if (!gpio_get(sw_2)) {
             while (!gpio_get(sw_2));
-            motor.move(1000, true);
+            motorController.switchSamplingCompartment();
         }
         if (!gpio_get(sw_1)) {
             while (!gpio_get(sw_1));
-            motor.move(1000, false);
+            motorController.resetSamplingCompartment();
         }
         vTaskDelay(pdMS_TO_TICKS(500));
     }

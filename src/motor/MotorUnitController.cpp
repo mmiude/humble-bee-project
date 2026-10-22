@@ -4,7 +4,7 @@
 
 #include "MotorUnitController.h"
 
-MotorUnitController::MotorUnitController(std::unique_ptr<MotorOptoForkPair>entrance, std::unique_ptr<MotorOptoForkPair>sample, const int compartmentCount, const int wedgePortion) :
+MotorUnitController::MotorUnitController(std::unique_ptr<MotorOptoForkPair>entrance, std::unique_ptr<MotorOptoForkPair>sample, const int compartmentCount, const float wedgePortion) :
 entranceDisk(std::move(entrance)), samplingCompartment(std::move(sample)), samplingCompartmentCount(compartmentCount), entranceDiskWedgePortion(wedgePortion) {
 
     currentState = State::Idle;
@@ -37,15 +37,19 @@ bool MotorUnitController::calibrateSamplingCompartment() {
     return false;
 }
 
-void MotorUnitController::setEnteringMode(EntranceMode mode) {
+void MotorUnitController::setEnteringMode(const EntranceMode mode) {
     if (currentEntranceMode == EntranceMode::Unknown) std::cout << "Unknown entrance disk mode. Please calibrate first." << std::endl;
 
     else if (mode == EntranceMode::PollenCollectionOff && currentEntranceMode == EntranceMode::PollenCollectionOn) {
-        // move motor to PollenCollectionOff
+        const int stepsToMove = entranceDisk->getTotalStepCount() * entranceDiskWedgePortion;
+        std::cout << "steps to move: " << stepsToMove << std::endl;
+        entranceDisk->move(stepsToMove, false);
         currentEntranceMode = EntranceMode::PollenCollectionOff;
     }
     else if (mode == EntranceMode::PollenCollectionOn && currentEntranceMode == EntranceMode::PollenCollectionOff) {
-        //move motor to PollenCollectionOn
+        const int stepsToMove = entranceDisk->getTotalStepCount() * entranceDiskWedgePortion;
+        std::cout << "steps to move: " << stepsToMove << std::endl;
+        entranceDisk->move(stepsToMove, true);
         currentEntranceMode = EntranceMode::PollenCollectionOn;
     }
     else if (mode == currentEntranceMode) std::cout << "requested entrance mode is already active" << std::endl;
@@ -57,7 +61,8 @@ void MotorUnitController::switchSamplingCompartment(){
     if (currentSamplingCompartment == 0) std::cout << "Unknown sampling compartment. Please Calibrate first." << std::endl;
 
     else if (currentSamplingCompartment < samplingCompartmentCount) {
-        // move motor to next compartment
+        const int stepsToMove = samplingCompartment->getTotalStepCount() / samplingCompartmentCount;
+        samplingCompartment->move(stepsToMove, true);
         ++currentSamplingCompartment;
     }
 
@@ -70,7 +75,9 @@ void MotorUnitController::resetSamplingCompartment() { // user must somehow conf
     if (currentSamplingCompartment == 0) calibrateSamplingCompartment();
 
     else {
-        int compartmentsToMove = samplingCompartmentCount - currentSamplingCompartment + 1;
-        // move ^^ many steps forward to set the compartment to one...
+        const int compartmentsToMove = samplingCompartmentCount - currentSamplingCompartment + 1;
+        const int stepsToMove = (samplingCompartment->getTotalStepCount() / samplingCompartmentCount) * compartmentsToMove;
+        samplingCompartment->move(stepsToMove, true);
+        currentSamplingCompartment = 1;
     }
 }
