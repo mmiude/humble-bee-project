@@ -18,8 +18,17 @@ add_executable(${ProjectName}
 
         uart/PicoOsUart.cpp
         uart/PicoOsUart.h
+        motor/StepperMotor.cpp
+        motor/StepperMotor.h
+        motor/MotorOptoForkPair.cpp
+        motor/MotorOptoForkPair.h
+        motor/MotorUnitController.cpp
+        motor/MotorUnitController.h
+        GPIOPin/GPIOPin.cpp
+        GPIOPin/GPIOPin.h
+        SystemTypes.h
 
-#        modbus/nanomodbus.h
+        #        modbus/nanomodbus.h
 #        modbus/nanomodbus.c
 #        modbus/ModbusRegister.cpp
 #        modbus/ModbusRegister.h
@@ -41,6 +50,8 @@ target_include_directories(${ProjectName} PRIVATE
         #modbus
         uart
         i2c
+        GPIOPin
+        motor
         #display
         #ipstack
 )
