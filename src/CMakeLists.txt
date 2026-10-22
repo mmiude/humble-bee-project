@@ -26,6 +26,7 @@ add_executable(${ProjectName}
         motor/MotorUnitController.h
         GPIOPin/GPIOPin.cpp
         GPIOPin/GPIOPin.h
+        SystemTypes.h
 
         #        modbus/nanomodbus.h
 #        modbus/nanomodbus.c

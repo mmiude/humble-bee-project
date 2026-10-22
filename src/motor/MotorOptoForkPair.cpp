@@ -40,3 +40,7 @@ void MotorOptoForkPair::move(int steps, bool dirClockWise) {
     if (calibrated) motor.runMotor(steps, dirClockWise);
     else std::cout << "motor opto fork pair not calibrated" << std::endl;
 }
+
+int MotorOptoForkPair::getTotalStepCount() const {
+    return totalStepCount;
+}

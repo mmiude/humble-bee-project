@@ -7,22 +7,38 @@
 
 #include <memory>
 #include "MotorOptoForkPair.h"
+#include "SystemTypes.h"
 
 class MotorUnitController {
 public:
-    MotorUnitController(std::unique_ptr<MotorOptoForkPair>entrance, std::unique_ptr<MotorOptoForkPair>sample);
+    MotorUnitController(std::unique_ptr<MotorOptoForkPair>entrance, std::unique_ptr<MotorOptoForkPair>sample, int compartmentCount, int wedgePortion);
     ~MotorUnitController() = default;
 
     bool calibrateAll();
     bool calibrateEntranceDisk();
     bool calibrateSamplingCompartment();
 
-    void setEnteringMode(int mode);
-    void selectSamplingCompartment(int compartment);
+    void setEnteringMode(EntranceMode mode);
+    void switchSamplingCompartment();
+    void resetSamplingCompartment();
+
+    enum class State {
+        Idle,
+        Calibrating,
+        Rotating,
+        Error
+    };
+
 
 private:
-    std::unique_ptr<MotorOptoForkPair>EntranceDisk;
-    std::unique_ptr<MotorOptoForkPair>SamplingCompartment;
+    std::unique_ptr<MotorOptoForkPair>entranceDisk;
+    std::unique_ptr<MotorOptoForkPair>samplingCompartment;
+    int samplingCompartmentCount;
+    int entranceDiskWedgePortion;
+
+    State currentState;
+    EntranceMode currentEntranceMode;
+    int currentSamplingCompartment;
 };
 
 
