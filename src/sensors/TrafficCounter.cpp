@@ -6,12 +6,6 @@
 
 static TrafficCounter *counter;
 
-static void traffic_detection_irq_callback(uint gpio, uint32_t events) {
-    if(counter) {
-        counter->trafficCounterInterruptHandler(gpio);
-    }
-}
-
 TrafficCounter::TrafficCounter(uint8_t pin1, uint8_t pin2) : freeEntranceCounter(pin1, true, true, true), filterEntranceCounter(pin2, true, true, true) {
     task_handle = nullptr;
     counter_q = xQueueCreate(10, sizeof(uint));
@@ -24,6 +18,20 @@ TrafficCounter::TrafficCounter(uint8_t pin1, uint8_t pin2) : freeEntranceCounter
 
     freeEntranceBeeCount = 0;
     filterEntranceBeeCount = 0;
+}
+
+void TrafficCounter::traffic_detection_irq_callback(uint gpio, uint32_t events) {
+    if(counter) {
+        counter->trafficCounterInterruptHandler(gpio);
+    }
+}
+
+void TrafficCounter::trafficCounterInterruptHandler(const uint pin) const {
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+
+    xQueueSendFromISR(counter_q, &pin, &xHigherPriorityTaskWoken);
+
+    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }
 
 void TrafficCounter::task_runner(void *params) {
@@ -62,11 +70,5 @@ void TrafficCounter::resetBeeCounter() {
     filterEntranceBeeCount = 0;
 }
 
-void TrafficCounter::trafficCounterInterruptHandler(const uint pin) const {
-    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
 
-    xQueueSendFromISR(counter_q, &pin, &xHigherPriorityTaskWoken);
-
-    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
-}
 
