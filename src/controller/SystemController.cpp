@@ -20,7 +20,7 @@ void SystemController::task_runner(void *params) {
 void SystemController::run() {
     SystemCommands event;
     while (true) {
-        if (xQueueReceive(controller_queue, &event, pdMS_TO_TICKS(10000)) == pdPASS) {
+        if (xQueueReceive(controller_queue, &event, pdMS_TO_TICKS(30000)) == pdPASS) {
             switch (event) {
                 case SystemCommands::CollectionOn:
                     motorController->setPollenCollectionOn(true);
@@ -45,8 +45,8 @@ void SystemController::run() {
                     std::cout << "unknown event received by system controller." << std::endl;
                     break;
             }
-            // read co2 sensor measurement value
-            std::cout << "Bee count: " << beeCounter.getTotalBeeCount() << " Free: " << beeCounter.getFreeBeeCount() << " Filter: " << beeCounter.getFilterBeeCount() << std::endl;
         }
+        std::cout << "Bee count: " << beeCounter.getTotalBeeCount() << " Free: " << beeCounter.getFreeBeeCount() << " Filter: " << beeCounter.getFilterBeeCount() << std::endl;
+        // read co2 sensor measurement value
     }
 }
