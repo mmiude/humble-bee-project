@@ -7,21 +7,38 @@
 
 #include <cstdint>
 #include <iostream>
+#include <hardware/irq.h>
+#include <string>
+#include "hardware/gpio.h"
 #include "GPIOPin.h"
+#include "FreeRTOS.h"
+#include "queue.h"
 
 class TrafficCounter {
+    friend void traffic_detection_irq_callback(uint8_t gpio, uint32_t events);
 public:
     TrafficCounter(uint8_t pin1, uint8_t pin2);
     ~TrafficCounter() = default;
 
-    int getCurrentBeeCount() const;
+    int getTotalBeeCount() const;
+    int getFreeBeeCount() const;
+    int getFilterBeeCount() const;
     void resetBeeCounter();
 
+    void trafficCounterInterruptHandler(uint pin) const;
+
 private:
+    static void task_runner(void *params);
+    void run();
+
     GPIOPin freeEntranceCounter;
     GPIOPin filterEntranceCounter;
 
-    int currentBeeCount;
+    TaskHandle_t task_handle;
+    QueueHandle_t counter_q;
+
+    int freeEntranceBeeCount;
+    int filterEntranceBeeCount;
 };
 
 

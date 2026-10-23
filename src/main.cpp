@@ -8,7 +8,7 @@
 #include "pico/stdlib.h"
 #include "MotorOptoForkPair.h"
 #include "MotorUnitController.h"
-
+#include "TrafficCounter.h"
 
 
 #include "hardware/timer.h"
@@ -47,23 +47,24 @@ void dummy_task(void *params) {
     gpio_pull_up(sw_1);
 
     //MotorOptoForkPair motor(2, 3, 6, 13, 16);
-    auto samplingComp = std::make_unique<MotorOptoForkPair>(2, 3, 6, 13, 16);
-    auto entranceDisk = std::make_unique<MotorOptoForkPair>(22, 21, 20, 19, 18);
+    auto entranceDisk = std::make_unique<MotorOptoForkPair>(2, 3, 6, 13, 16);
+    auto  samplingComp = std::make_unique<MotorOptoForkPair>(22, 21, 20, 19, 18);
 
     MotorUnitController motorController((std::move(entranceDisk)), (std::move(samplingComp)), 6, 0.20);
+    TrafficCounter beeCounter(4, 5);
 
     while (true) {
         if (!gpio_get(sw_0)) {
             while (!gpio_get(sw_0));
-            motorController.calibrateSamplingCompartment();
+            motorController.calibrateEntranceDisk();
         }
         if (!gpio_get(sw_2)) {
             while (!gpio_get(sw_2));
-            motorController.switchSamplingCompartment();
+            motorController.setEnteringMode(EntranceMode::PollenCollectionOff);
         }
         if (!gpio_get(sw_1)) {
             while (!gpio_get(sw_1));
-            motorController.resetSamplingCompartment();
+            motorController.setEnteringMode(EntranceMode::PollenCollectionOn);
         }
         vTaskDelay(pdMS_TO_TICKS(500));
     }
