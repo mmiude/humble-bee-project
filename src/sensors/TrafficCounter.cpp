@@ -7,7 +7,9 @@
 static TrafficCounter *counter;
 
 static void traffic_detection_irq_callback(uint gpio, uint32_t events) {
-    if(counter) counter->trafficCounterInterruptHandler(gpio);
+    if(counter) {
+        counter->trafficCounterInterruptHandler(gpio);
+    }
 }
 
 TrafficCounter::TrafficCounter(uint8_t pin1, uint8_t pin2) : freeEntranceCounter(pin1, true, true, true), filterEntranceCounter(pin2, true, true, true) {
