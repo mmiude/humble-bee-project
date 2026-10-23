@@ -8,7 +8,7 @@
 #include <memory>
 #include "MotorUnitController.h"
 #include "TrafficCounter.h"
-
+#include "SystemTypes.h"
 
 class SystemController {
 public:
@@ -21,7 +21,7 @@ private:
 
      std::shared_ptr<MotorUnitController> motorController;
      TrafficCounter beeCounter;
-     
+
      QueueHandle_t controller_queue;
      TaskHandle_t task_handle;
 

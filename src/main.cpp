@@ -9,6 +9,7 @@
 #include "MotorOptoForkPair.h"
 #include "MotorUnitController.h"
 #include "TrafficCounter.h"
+#include "SystemController.h"
 
 
 #include "hardware/timer.h"
@@ -29,56 +30,60 @@ void vApplicationStackOverflowHook( TaskHandle_t xTask, char * pcTaskName ) {
 
 void dummy_task(void *params) {
 
-    //const uint opto_gpio_pin = 16;
-    int sw_0 = 9;
-    int sw_2 = 7;
-    int sw_1 = 8;
-
-    gpio_init(sw_0);
-    gpio_set_dir(sw_0, GPIO_IN);
-    gpio_pull_up(sw_0);
-
-    gpio_init(sw_2);
-    gpio_set_dir(sw_2, GPIO_IN);
-    gpio_pull_up(sw_2);
-
-    gpio_init(sw_1);
-    gpio_set_dir(sw_1, GPIO_IN);
-    gpio_pull_up(sw_1);
-
-    //MotorOptoForkPair motor(2, 3, 6, 13, 16);
-    auto entranceDisk = std::make_unique<MotorOptoForkPair>(2, 3, 6, 13, 16);
-    auto  samplingComp = std::make_unique<MotorOptoForkPair>(22, 21, 20, 19, 18);
-
-    MotorUnitController motorController((std::move(entranceDisk)), (std::move(samplingComp)), 6, 0.20);
-    TrafficCounter beeCounter(4, 5);
+    auto controller_q = static_cast<QueueHandle_t>(params);
+    std::string command;
+    SystemCommands commandToSend;
 
     while (true) {
-        if (!gpio_get(sw_0)) {
-            while (!gpio_get(sw_0));
-            motorController.calibrateEntranceDisk();
+        std::cout << "Enter command: (ON/OFF/CALIB) : " << std::flush;
+        if (std::cin >> command) {
+            if (command == "ON" || command == "on") {
+                commandToSend = SystemCommands::CollectionOn;
+                xQueueSendToBack(controller_q, &commandToSend, 0);
+            }
+            else if (command == "OFF" || command == "off") {
+                commandToSend = SystemCommands::CollectionOff;
+                xQueueSendToBack(controller_q, &commandToSend, 0);
+            }
+            else if (command == "CALIB" || command == "calib") {
+                commandToSend = SystemCommands::CalibrateEntranceDisk;
+                xQueueSendToBack(controller_q, &commandToSend, 0);
+            }
+            else std::cout << "Unknown command. try again." << std::endl;
         }
-        if (!gpio_get(sw_2)) {
-            while (!gpio_get(sw_2));
-            motorController.setEnteringMode(EntranceMode::PollenCollectionOff);
-        }
-        if (!gpio_get(sw_1)) {
-            while (!gpio_get(sw_1));
-            motorController.setEnteringMode(EntranceMode::PollenCollectionOn);
-        }
-        vTaskDelay(pdMS_TO_TICKS(500));
+        vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
-
 
 
 int main()
 {
     stdio_init_all();
 
+    static motorUnitConf entranceDiskPins = {
+        .motorPin1 = 2,
+        .motorPin2 = 3,
+        .motorPin3 = 6,
+        .motorPin4 = 13,
+        .optoForkPin = 16
+    };
+
+    static motorUnitConf samplingCompartmentPins = {
+        .motorPin1 = 22,
+        .motorPin2 = 21,
+        .motorPin3 = 20,
+        .motorPin4 = 19,
+        .optoForkPin = 18
+    };
+
+    QueueHandle_t controller_queue = xQueueCreate(5, sizeof(SystemCommands));
+
+    static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 0.20);
+    static SystemController mainController(motorController, 4, 5, controller_queue);
+
     printf("\nBoot\n");
 
-    xTaskCreate(dummy_task, "DUMMY", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
+    xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);
 
     vTaskStartScheduler();
 

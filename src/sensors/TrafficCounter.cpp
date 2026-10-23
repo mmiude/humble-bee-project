@@ -13,6 +13,7 @@ static void traffic_detection_irq_callback(uint gpio, uint32_t events) {
 }
 
 TrafficCounter::TrafficCounter(uint8_t pin1, uint8_t pin2) : freeEntranceCounter(pin1, true, true, true), filterEntranceCounter(pin2, true, true, true) {
+    task_handle = nullptr;
     counter_q = xQueueCreate(10, sizeof(uint));
     counter = this;
 
@@ -39,8 +40,8 @@ void TrafficCounter::run() {
             else if (pinNr == static_cast<uint>(filterEntranceCounter.getPin())) ++filterEntranceBeeCount;
             else std::cout << "unknown pin nr from isr" << std::endl;
         }
-        std::cout << "free count: " << freeEntranceBeeCount << std::endl;
-        std::cout << "filter count: " << filterEntranceBeeCount << std::endl;
+        //std::cout << "free count: " << freeEntranceBeeCount << std::endl;
+        //std::cout << "filter count: " << filterEntranceBeeCount << std::endl;
     }
 }
 
