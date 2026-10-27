@@ -17,7 +17,7 @@ public:
         Unknown
     };
 
-    MotorUnitController(motorUnitConf entrance, motorUnitConf sample, int compartmentCount, float wedgePortion);
+    MotorUnitController(motorUnitConf entrance, motorUnitConf sample, int compartmentCount, float degreeBetweenEntranceHoles = 108.0);
     ~MotorUnitController() = default;
 
     bool calibrateAll();

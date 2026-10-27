@@ -4,10 +4,10 @@
 
 #include "MotorUnitController.h"
 
-MotorUnitController::MotorUnitController(motorUnitConf entrance, motorUnitConf sample, const int compartmentCount, const float wedgePortion) :
+MotorUnitController::MotorUnitController(motorUnitConf entrance, motorUnitConf sample, const int compartmentCount, float degreeBetweenEntranceHoles) :
     entranceDisk(entrance.motorPin1, entrance.motorPin2, entrance.motorPin3, entrance.motorPin4, entrance.optoForkPin),
     samplingCompartment(sample.motorPin1, sample.motorPin2, sample.motorPin3, sample.motorPin4, sample.optoForkPin),
-    samplingCompartmentCount(compartmentCount), entranceDiskWedgePortion(wedgePortion) {
+    samplingCompartmentCount(compartmentCount), entranceDiskWedgePortion(degreeBetweenEntranceHoles / 360.0f) {
 
     currentEntranceMode = EntranceMode::Unknown;
     currentSamplingCompartment = 0;
@@ -16,6 +16,8 @@ MotorUnitController::MotorUnitController(motorUnitConf entrance, motorUnitConf s
 
 bool MotorUnitController::calibrateAll() {
     if (entranceDisk.calibrate() && samplingCompartment.calibrate()) {
+        const int stepsToMove = entranceDisk.getTotalStepCount() * 0.2; // align the disk to be on top of free entrance hole
+        entranceDisk.move(stepsToMove, true);
         currentEntranceMode = EntranceMode::PollenCollectionOff;
         currentSamplingCompartment = 1;
         return true;
@@ -25,6 +27,8 @@ bool MotorUnitController::calibrateAll() {
 
 bool MotorUnitController::calibrateEntranceDisk() {
     if (entranceDisk.calibrate()) {
+        const int stepsToMove = entranceDisk.getTotalStepCount() * 0.2; // align the disk to be on top of free entrance hole
+        entranceDisk.move(stepsToMove, true);
         currentEntranceMode = EntranceMode::PollenCollectionOff;
         return true;
     }
