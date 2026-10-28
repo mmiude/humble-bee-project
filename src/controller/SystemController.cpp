@@ -46,7 +46,8 @@ void SystemController::run() {
                     break;
             }
         }
-        std::cout << "Bee count: " << beeCounter.getTotalBeeCount() << " Free: " << beeCounter.getFreeBeeCount() << " Filter: " << beeCounter.getFilterBeeCount() << std::endl;
+        printf("\n ***** INFO ***** \n");
+        std::cout << "Total bee count: " << beeCounter.getTotalBeeCount() << " | Free entrance count: " << beeCounter.getFreeBeeCount() << " | Filter entrance count: " << beeCounter.getFilterBeeCount() << std::endl;
         // read co2 sensor measurement value
     }
 }

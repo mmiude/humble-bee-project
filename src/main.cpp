@@ -73,13 +73,13 @@ int main()
         .motorPin2 = 9,
         .motorPin3 = 8,
         .motorPin4 = 7,
-        .optoForkPin = 17
+        .optoForkPin = 19
     };
 
     QueueHandle_t controller_queue = xQueueCreate(5, sizeof(SystemCommands));
 
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
-    static SystemController mainController(motorController, 4, 5, controller_queue); // big opto fork pins will be changed still
+    static SystemController mainController(motorController, 17, 18, controller_queue); // big opto fork pins will be changed still
 
     printf("\nBoot\n");
 

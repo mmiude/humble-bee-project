@@ -29,7 +29,7 @@ bool MotorOptoForkPair::calibrate() {
         lastState = currentState;
     }
     totalStepCount = totalStepCount / 2;
-    std::cout << "total step count: " << totalStepCount << std::endl;
+    //std::cout << "total step count: " << totalStepCount << std::endl;
     calibrated = true;
     return true;
 }
