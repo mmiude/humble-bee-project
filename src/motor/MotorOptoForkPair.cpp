@@ -12,16 +12,17 @@ motor(motorPin1, motorPin2, motorPin3, motorPin4), optoFork(optoForkPin, true, f
 }
 
 bool MotorOptoForkPair::calibrate() {
+    totalStepCount = 0;
     int edgeDetectionCount = 0;
     bool edgeDetected = false;
     int lastState = optoFork();
 
-    if (lastState == 0) motor.runMotor(2000, false); // needs to be tested. idea if the wedge is on the opto fork when started...
+    if (lastState == 0) motor.runMotor(1000, false); // needs to be tested. idea if the wedge is on the opto fork when started...
 
-    while (edgeDetectionCount < 5) {
+    while (edgeDetectionCount < 3) {
         motor.runMotor(1, true);
         int currentState = optoFork();
-        if (currentState == 0 && lastState == 1 || currentState == 1 && lastState == 0 && edgeDetected) {
+        if (currentState == 0 && lastState == 1) {
             ++edgeDetectionCount;
             edgeDetected = true;
         }
@@ -29,7 +30,7 @@ bool MotorOptoForkPair::calibrate() {
         lastState = currentState;
     }
     totalStepCount = totalStepCount / 2;
-    std::cout << "total step count: " << totalStepCount << std::endl; // todo think about who needs to own total step count and calibration state
+    //std::cout << "total step count: " << totalStepCount << std::endl;
     calibrated = true;
     return true;
 }

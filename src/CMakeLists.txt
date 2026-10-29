@@ -29,6 +29,8 @@ add_executable(${ProjectName}
         SystemTypes.h
         sensors/TrafficCounter.cpp
         sensors/TrafficCounter.h
+        controller/SystemController.cpp
+        controller/SystemController.h
 
         #        modbus/nanomodbus.h
 #        modbus/nanomodbus.c
@@ -55,6 +57,7 @@ target_include_directories(${ProjectName} PRIVATE
         GPIOPin
         motor
         sensors
+        controller
         #display
         #ipstack
 )

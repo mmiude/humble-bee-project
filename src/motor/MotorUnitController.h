@@ -11,20 +11,26 @@
 
 class MotorUnitController {
 public:
-    MotorUnitController(std::unique_ptr<MotorOptoForkPair>entrance, std::unique_ptr<MotorOptoForkPair>sample, int compartmentCount, float wedgePortion);
+    enum class EntranceMode {
+        PollenCollectionOff,
+        PollenCollectionOn,
+        Unknown
+    };
+
+    MotorUnitController(motorUnitConf entrance, motorUnitConf sample, int compartmentCount, float degreeBetweenEntranceHoles = 108.0);
     ~MotorUnitController() = default;
 
     bool calibrateAll();
     bool calibrateEntranceDisk();
     bool calibrateSamplingCompartment();
 
-    void setEnteringMode(EntranceMode mode);
+    void setPollenCollectionOn(bool collectionOn);
     void switchSamplingCompartment();
     void resetSamplingCompartment();
 
 private:
-    std::unique_ptr<MotorOptoForkPair>entranceDisk;
-    std::unique_ptr<MotorOptoForkPair>samplingCompartment;
+    MotorOptoForkPair entranceDisk;
+    MotorOptoForkPair samplingCompartment;
     int samplingCompartmentCount;
     float entranceDiskWedgePortion;
     EntranceMode currentEntranceMode;

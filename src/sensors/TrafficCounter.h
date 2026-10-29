@@ -15,7 +15,6 @@
 #include "queue.h"
 
 class TrafficCounter {
-    friend void traffic_detection_irq_callback(uint8_t gpio, uint32_t events);
 public:
     TrafficCounter(uint8_t pin1, uint8_t pin2);
     ~TrafficCounter() = default;
@@ -25,10 +24,11 @@ public:
     int getFilterBeeCount() const;
     void resetBeeCounter();
 
-    void trafficCounterInterruptHandler(uint pin) const;
-
 private:
+    static void traffic_detection_irq_callback(uint gpio, uint32_t events);
     static void task_runner(void *params);
+
+    void trafficCounterInterruptHandler(uint pin) const;
     void run();
 
     GPIOPin freeEntranceCounter;
