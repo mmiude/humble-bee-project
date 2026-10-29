@@ -16,7 +16,7 @@ MotorUnitController::MotorUnitController(motorUnitConf entrance, motorUnitConf s
 
 bool MotorUnitController::calibrateAll() {
     if (entranceDisk.calibrate() && samplingCompartment.calibrate()) {
-        const int stepsToMove = entranceDisk.getTotalStepCount() * 0.2; // align the disk to be on top of free entrance hole
+        const int stepsToMove = entranceDisk.getTotalStepCount() * 0.22; // align the disk to be on top of free entrance hole
         entranceDisk.move(stepsToMove, true);
         currentEntranceMode = EntranceMode::PollenCollectionOff;
         currentSamplingCompartment = 1;
@@ -27,7 +27,7 @@ bool MotorUnitController::calibrateAll() {
 
 bool MotorUnitController::calibrateEntranceDisk() {
     if (entranceDisk.calibrate()) {
-        const int stepsToMove = entranceDisk.getTotalStepCount() * 0.2; // align the disk to be on top of free entrance hole
+        const int stepsToMove = entranceDisk.getTotalStepCount() * 0.22; // align the disk to be on top of free entrance hole
         entranceDisk.move(stepsToMove, true);
         currentEntranceMode = EntranceMode::PollenCollectionOff;
         return true;

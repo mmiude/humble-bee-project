@@ -79,7 +79,7 @@ int main()
     QueueHandle_t controller_queue = xQueueCreate(5, sizeof(SystemCommands));
 
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
-    static SystemController mainController(motorController, 17, 18, controller_queue); // big opto fork pins will be changed still
+    static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still
 
     printf("\nBoot\n");
 

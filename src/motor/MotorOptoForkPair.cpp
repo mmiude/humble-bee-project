@@ -12,6 +12,7 @@ motor(motorPin1, motorPin2, motorPin3, motorPin4), optoFork(optoForkPin, true, f
 }
 
 bool MotorOptoForkPair::calibrate() {
+    totalStepCount = 0;
     int edgeDetectionCount = 0;
     bool edgeDetected = false;
     int lastState = optoFork();
