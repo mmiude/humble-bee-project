@@ -60,7 +60,7 @@ void dummy_task(void *params) {
 
 void sensor_dummy(void *params) {
 
-    vTaskDelay(10000);
+    vTaskDelay(3000);
     auto i2c_bus = std::make_shared<PicoI2C>(1, 50000);
     Scd30 sensor(i2c_bus, 0x61);
 

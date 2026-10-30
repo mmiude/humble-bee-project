@@ -9,8 +9,9 @@ class ISensors {
 public:
     virtual ~ISensors() = default;
 
-    virtual bool initSensor() = 0;
+    virtual void initSensor() = 0;
     virtual float readMeasurementValue() = 0;
+
 };
 
 #endif //HUMBLE_BEE_PROJECT_ISENSORS_H

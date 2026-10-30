@@ -6,33 +6,23 @@
 
 Scd30::Scd30(std::shared_ptr<PicoI2C> i2cBus, const uint devAddress) : i2c_bus(i2cBus), dev_addr(devAddress) {
 
-    // start continuous measurement command 0x0010 params 0x00 0x00 + crc of
-    std::vector<uint8_t> command{0x00, 0x10};
-    std::vector<uint8_t> params{0x00, 0x00};
+    if (isConnected()) {
+        //disableASC();
+        std::vector<uint8_t> command{0x00, 0x10};
+        std::vector<uint8_t> params{0x00, 0x00};
 
-    command.insert(command.end(), params.begin(), params.end());
-    command.emplace_back(crc(params));
+        command.insert(command.end(), params.begin(), params.end());
+        command.emplace_back(crc(params));
 
-    i2c_bus->write(dev_addr, command.data(), command.size());
-
+        i2c_bus->write(dev_addr, command.data(), command.size());
+    }
+    else std::cout << "SCD30 not connected" << std::endl;
 }
 
-bool Scd30::initSensor() {
-    // testing first with reading the version number
-
-    std::vector<uint8_t> command{0xD1, 0x00};
-    std::vector<uint8_t> response(3);
-
-    i2c_bus->write(dev_addr, command.data(), command.size());
-    i2c_bus->read(dev_addr, response.data(), response.size());
-
-    if (crc(response) == 0) {
-        uint16_t version = (static_cast<uint16_t>(response.at(0)) << 8) | response.at(1);
-        std::cout << "firmware version: " << std::hex << version << std::endl;
-        return true;
-    }
-    std::cout << "failed the crc check" << std::endl;
-    return false;
+void Scd30::initSensor() {
+    // calibration process here
+    // make sure interval is 2s -> measure at least 2min in 400-450ppm environment
+    // set FRC mode on
 }
 
 float Scd30::readMeasurementValue() {
@@ -124,4 +114,51 @@ uint8_t Scd30::crc(std::span<const uint8_t> bytes) {
     return crc;
 }
 
+bool Scd30::isConnected() {
+    std::vector<uint8_t> command{0xD1, 0x00};
+    std::vector<uint8_t> response(3);
+
+    i2c_bus->write(dev_addr, command.data(), command.size());
+    i2c_bus->read(dev_addr, response.data(), response.size());
+
+    if (crc(response) == 0) {
+        uint16_t version = (static_cast<uint16_t>(response.at(0)) << 8) | response.at(1);
+        std::cout << "firmware version: " << std::hex << version << std::endl;
+        return true;
+    }
+    return false;
+}
+
+void Scd30::disableASC() {
+    std::vector<uint8_t> command{0x53, 0x06};
+    std::vector<uint8_t> response(3);
+
+    i2c_bus->write(dev_addr, command.data(), command.size());
+    vTaskDelay(pdMS_TO_TICKS(10));
+    i2c_bus->read(dev_addr, response.data(), response.size());
+
+    if (crc(response) == 0) {
+        if (response.at(1) != 0) {
+            std::cout << "setting ASC mode off" << std::endl;
+            command = {0x53, 0x06};
+            std::vector<uint8_t> params{0x00, 0x00};
+            command.insert(command.end(), params.begin(), params.end());
+            command.emplace_back(crc(params));
+            i2c_bus->write(dev_addr, command.data(), command.size());
+        }
+        else std::cout << "ASC mode disabled" << std::endl;
+    }
+    else std::cout << "CRC check failed with ASC check" << std::endl;
+}
+
+void Scd30::setFRCMode() { // this command should be send after sensor has been running on continuous measurement mode with 2s interval at least 2 min in around ~450 ppm environment
+
+    std::vector<uint8_t> command{0x52, 0x04};
+    std::vector<uint8_t> params{0x01, 0xC2}; // target baseline 450 ppm
+
+    command.insert(command.end(), params.begin(), params.end());
+    command.emplace_back(crc(params));
+
+    i2c_bus->write(dev_addr, command.data(), command.size());
+}
 
