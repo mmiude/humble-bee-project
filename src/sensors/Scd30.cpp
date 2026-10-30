@@ -6,6 +6,15 @@
 
 Scd30::Scd30(std::shared_ptr<PicoI2C> i2cBus, const uint devAddress) : i2c_bus(i2cBus), dev_addr(devAddress) {
 
+    // start continuous measurement command 0x0010 params 0x00 0x00 + crc of
+    std::vector<uint8_t> command{0x00, 0x10};
+    std::vector<uint8_t> params{0x00, 0x00};
+
+    command.insert(command.end(), params.begin(), params.end());
+    command.emplace_back(crc(params));
+
+    i2c_bus->write(dev_addr, command.data(), command.size());
+
 }
 
 bool Scd30::initSensor() {
@@ -39,6 +48,7 @@ float Scd30::readMeasurementValue() {
 
         do {
             i2c_bus->write(dev_addr, command.data(), command.size());
+            vTaskDelay(pdMS_TO_TICKS(10));
             i2c_bus->read(dev_addr, response.data(), response.size());
 
             verified = dataVerified(response);
@@ -68,13 +78,17 @@ bool Scd30::newDataAvailable() const {
     std::vector<uint8_t> response(3);
 
     i2c_bus->write(dev_addr, command.data(), command.size());
-
+    vTaskDelay(pdMS_TO_TICKS(10));
     i2c_bus->read(dev_addr, response.data(), response.size());
+
+    uint16_t response_int = (static_cast<uint16_t>(response.at(0)) << 8) | response.at(1);
+    std::cout << "new data available response: " << std::hex << response_int << std::endl;
 
     if (crc(response) == 0) {
         return response.at(1) == 0x01;
     }
 
+    std::cout << "crc check failed at new data available" << std::endl;
     return false;
 }
 
