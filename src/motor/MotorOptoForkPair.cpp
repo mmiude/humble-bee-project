@@ -23,6 +23,7 @@ bool MotorOptoForkPair::calibrate() {
         motor.runMotor(1, true);
         int currentState = optoFork();
         if (currentState == 0 && lastState == 1) {
+            std::cout << "edge detected" << std::endl;
             ++edgeDetectionCount;
             edgeDetected = true;
         }
