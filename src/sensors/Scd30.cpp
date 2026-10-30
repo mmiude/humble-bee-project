@@ -9,27 +9,105 @@ Scd30::Scd30(std::shared_ptr<PicoI2C> i2cBus, const uint devAddress) : i2c_bus(i
 }
 
 bool Scd30::initSensor() {
+    // testing first with reading the version number
 
+    std::vector<uint8_t> command{0xD1, 0x00};
+    std::vector<uint8_t> response(3);
+
+    i2c_bus->write(dev_addr, command.data(), command.size());
+    i2c_bus->read(dev_addr, response.data(), response.size());
+
+    if (crc(response) == 0) {
+        uint16_t version = (static_cast<uint16_t>(response.at(0)) << 8) | response.at(1);
+        std::cout << "firmware version: " << std::hex << version << std::endl;
+        return true;
+    }
+    std::cout << "failed the crc check" << std::endl;
+    return false;
 }
 
 float Scd30::readMeasurementValue() {
 
+    if (newDataAvailable()) {
+        constexpr uint8_t MEASUREMENT_RESPONSE_LENGTH = 18;
+
+        std::vector<uint8_t> command{0x03, 0x00};
+        std::vector<uint8_t> response(MEASUREMENT_RESPONSE_LENGTH);
+
+        uint8_t retry = 3;
+        bool verified = false;
+
+        do {
+            i2c_bus->write(dev_addr, command.data(), command.size());
+            i2c_bus->read(dev_addr, response.data(), response.size());
+
+            verified = dataVerified(response);
+        } while (!verified && --retry >  0);
+
+        if (verified) {
+            constexpr uint8_t DATA_LENGTH = 6;
+            using dataRange = std::span<uint8_t, DATA_LENGTH>;
+            uint8_t index = 0;
+
+            float co2 = decodeReading(dataRange{response.begin() + index++ * DATA_LENGTH, DATA_LENGTH});
+            float temp = decodeReading(dataRange{response.begin() + index++ * DATA_LENGTH, DATA_LENGTH});
+            float hum = decodeReading(dataRange{response.begin() + index++ * DATA_LENGTH, DATA_LENGTH});
+
+            std::cout << "co2: " << co2 << std::endl;
+            std::cout << "temp: " << temp << std::endl;
+            std::cout << "humidity: " << hum << std::endl;
+        }
+        std::cout << "failed to read measurement data" << std::endl;
+    }
+    return 0.0;
 }
 
-bool Scd30::newDataAvailable() {
+bool Scd30::newDataAvailable() const {
 
+    std::vector<uint8_t> command{0x02, 0x02};
+    std::vector<uint8_t> response(3);
+
+    i2c_bus->write(dev_addr, command.data(), command.size());
+
+    i2c_bus->read(dev_addr, response.data(), response.size());
+
+    if (crc(response) == 0) {
+        return response.at(1) == 0x01;
+    }
+
+    return false;
 }
 
 float Scd30::decodeReading(std::span<const uint8_t, 6> data) {
-
+    return std::bit_cast<float>(data[0] << 24 | data[1] << 16 | data[3] << 8 | data[4]);
 }
 
 bool Scd30::dataVerified(std::span<const uint8_t> data) {
+    bool verified = true;
 
+    for (uint8_t i = 0; i < data.size() / 3 && verified; ++i)
+    {
+        verified = crc(data.subspan(i * 3, 3)) == 0; // pass three bytes to crc check 2 data bytes + 1 crc byte
+    }
+
+    return verified;
 }
 
 uint8_t Scd30::crc(std::span<const uint8_t> bytes) {
-
+    uint8_t crc = 0xFF;
+    for (auto byte : bytes)
+    {
+        crc ^= byte;
+        for (uint8_t bit = 8; bit > 0; --bit)
+        {
+            if (crc & 0x80) { crc = (crc << 1) ^ 0x31u; }
+            else
+            {
+                crc = (crc << 1);
+            }
+        }
+    }
+    return crc;
 }
 
 

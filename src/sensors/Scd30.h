@@ -7,6 +7,8 @@
 
 #include <memory>
 #include <span>
+#include <vector>
+#include <iostream>
 #include "ISensors.h"
 #include "PicoI2C.h"
 
@@ -15,17 +17,20 @@ public:
     Scd30(std::shared_ptr<PicoI2C> i2cBus, uint devAddress);
 
     bool initSensor() override;
+
     float readMeasurementValue() override;
 
 private:
     std::shared_ptr<PicoI2C> i2c_bus;
     uint dev_addr;
 
-    bool newDataAvailable();
-    float decodeReading(std::span<const uint8_t, 6> data);
-    bool dataVerified(std::span<const uint8_t> data);
-    uint8_t crc(std::span<const uint8_t> bytes); 
+    bool newDataAvailable() const;
 
+    static float decodeReading(std::span<const uint8_t, 6> data);
+
+    static bool dataVerified(std::span<const uint8_t> data);
+
+    static uint8_t crc(std::span<const uint8_t> bytes);
 };
 
 
