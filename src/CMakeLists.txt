@@ -34,6 +34,8 @@ add_executable(${ProjectName}
         sensors/Scd30.cpp
         sensors/Scd30.h
         interfaces/ISensors.h
+        cloud/CellularModem.cpp
+        cloud/CellularModem.h
 
         #        modbus/nanomodbus.h
 #        modbus/nanomodbus.c
@@ -62,6 +64,7 @@ target_include_directories(${ProjectName} PRIVATE
         sensors
         controller
         interfaces
+        cloud
         #display
         #ipstack
 )

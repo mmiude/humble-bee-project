@@ -13,6 +13,7 @@
 #include "ISensors.h"
 #include "Scd30.h"
 #include "PicoI2C.h"
+#include "CellularModem.h"
 
 
 #include "hardware/timer.h"
@@ -73,12 +74,39 @@ void sensor_dummy(void *params) {
     }
 }
 
+void modem_dummy(void *params) {
+
+    vTaskDelay(3000);
+
+    CellularModem modem(1, 4, 5, 115200);
+
+    vTaskDelay(2000);
+
+    while (true) {
+        modem.sendAtCommand("AT");
+        modem.checkAtResponse();
+        vTaskDelay(2000);
+        modem.sendAtCommand("AT+CPIN?");
+        modem.checkAtResponse();
+        vTaskDelay(2000);
+        modem.sendAtCommand("ATI");
+        modem.checkAtResponse();
+        vTaskDelay(2000);
+        modem.sendAtCommand("AT+CGSN");
+        modem.checkAtResponse();
+        vTaskDelay(2000);
+        modem.sendAtCommand("AT+CGMI");
+        modem.checkAtResponse();
+        vTaskDelay(2000);
+    }
+}
+
 
 int main()
 {
     stdio_init_all();
 
-    static motorUnitConf entranceDiskPins = {
+    /*static motorUnitConf entranceDiskPins = {
         .motorPin1 = 2,
         .motorPin2 = 3,
         .motorPin3 = 6,
@@ -97,14 +125,13 @@ int main()
     QueueHandle_t controller_queue = xQueueCreate(5, sizeof(SystemCommands));
 
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
-    static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still
+    static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still*/
 
     printf("\nBoot\n");
 
-    xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);
-    printf("\nBoot\n");
-
+    //xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);
     //xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
+    xTaskCreate(modem_dummy, "DUMMY_MODEM", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
 
     vTaskStartScheduler();
 
