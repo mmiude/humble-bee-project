@@ -78,7 +78,7 @@ int main()
 {
     stdio_init_all();
 
-    /*static motorUnitConf entranceDiskPins = {
+    static motorUnitConf entranceDiskPins = {
         .motorPin1 = 2,
         .motorPin2 = 3,
         .motorPin3 = 6,
@@ -101,10 +101,10 @@ int main()
 
     printf("\nBoot\n");
 
-    xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);*/
+    xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);
     printf("\nBoot\n");
 
-    xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
+    //xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
 
     vTaskStartScheduler();
 
