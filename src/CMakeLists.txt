@@ -31,6 +31,9 @@ add_executable(${ProjectName}
         sensors/TrafficCounter.h
         controller/SystemController.cpp
         controller/SystemController.h
+        sensors/Scd30.cpp
+        sensors/Scd30.h
+        interfaces/ISensors.h
 
         #        modbus/nanomodbus.h
 #        modbus/nanomodbus.c
@@ -58,6 +61,7 @@ target_include_directories(${ProjectName} PRIVATE
         motor
         sensors
         controller
+        interfaces
         #display
         #ipstack
 )

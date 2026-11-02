@@ -10,6 +10,9 @@
 #include "MotorUnitController.h"
 #include "TrafficCounter.h"
 #include "SystemController.h"
+#include "ISensors.h"
+#include "Scd30.h"
+#include "PicoI2C.h"
 
 
 #include "hardware/timer.h"
@@ -55,6 +58,21 @@ void dummy_task(void *params) {
     }
 }
 
+void sensor_dummy(void *params) {
+
+    vTaskDelay(3000);
+    auto i2c_bus = std::make_shared<PicoI2C>(1, 50000);
+    Scd30 sensor(i2c_bus, 0x61);
+
+    while (true) {
+
+        sensor.initSensor();
+        vTaskDelay(3000);
+        sensor.readMeasurementValue();
+        vTaskDelay(1000);
+    }
+}
+
 
 int main()
 {
@@ -84,6 +102,9 @@ int main()
     printf("\nBoot\n");
 
     xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);
+    printf("\nBoot\n");
+
+    //xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
 
     vTaskStartScheduler();
 
