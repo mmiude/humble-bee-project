@@ -84,20 +84,15 @@ void modem_dummy(void *params) {
 
     while (true) {
         modem.sendAtCommand("AT");
-        modem.checkAtResponse();
         vTaskDelay(2000);
         modem.sendAtCommand("AT+CPIN?");
-        modem.checkAtResponse();
         vTaskDelay(2000);
         modem.sendAtCommand("ATI");
-        modem.checkAtResponse();
         vTaskDelay(2000);
         modem.sendAtCommand("AT+CGSN");
-        modem.checkAtResponse();
         vTaskDelay(2000);
         modem.sendAtCommand("AT+CGMI");
-        modem.checkAtResponse();
-        vTaskDelay(2000);
+        vTaskDelay(20000);
     }
 }
 
