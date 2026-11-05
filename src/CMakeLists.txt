@@ -79,6 +79,7 @@ target_compile_definitions(${ProjectName} PRIVATE
 target_link_libraries(${ProjectName} 
         pico_stdlib
         hardware_i2c
+        hardware_rtc
         FreeRTOS-Kernel-Heap4
         #pico_cyw43_arch_lwip_sys_freertos
         #pico_lwip_mbedtls

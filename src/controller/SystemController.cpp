@@ -18,29 +18,26 @@ void SystemController::task_runner(void *params) {
 }
 
 void SystemController::run() {
-    SystemCommands event;
+
+    // check system info from nvs -> if scheduling data found -> check next event
+
+    systemCommand command;
     while (true) {
-        if (xQueueReceive(controller_queue, &event, pdMS_TO_TICKS(30000)) == pdPASS) {
-            switch (event) {
-                case SystemCommands::CollectionOn:
-                    motorController->setPollenCollectionOn(true);
+        if (xQueueReceive(controller_queue, &command, pdMS_TO_TICKS(200000)) == pdPASS) { // timeout here defines how often we want to read the sensors
+            switch (command.type) {
+                case CommandType::UPDATE_SCHEDULE:
+                    activeScheduleId = command.schedule.scheduleId; // we probably need to check here if it has changed or not first...
+                    events.assign(command.schedule.events, command.schedule.events + command.schedule.eventCount); // this is very much simplified now -> need to think about further...
+                    // set the timer according to the first entry here
+                    // save scheduling info to flash
                     break;
-                case SystemCommands::CollectionOff:
-                    motorController->setPollenCollectionOn(false);
+                case CommandType::RUN_NEXT_SCHEDULE_EVENT:
+                    // this is sent through the timer
+                    // run command and set the timer according to the next entry
                     break;
-                case SystemCommands::SwitchCompartment:
-                    motorController->switchSamplingCompartment();
+                case CommandType::CALIBRATE_SYSTEM:
+                    // calibrate motors according to the motor id
                     break;
-                case SystemCommands::ResetCompartment:
-                    motorController->resetSamplingCompartment();
-                    break;
-                case SystemCommands::CalibrateEntranceDisk:
-                    motorController->calibrateEntranceDisk();
-                    break;
-                case SystemCommands::CalibrateSamplingCompartment:
-                    motorController->calibrateSamplingCompartment();
-                case SystemCommands::CalibrateAll:
-                    motorController->calibrateAll();
                 default:
                     std::cout << "unknown event received by system controller." << std::endl;
                     break;
@@ -50,4 +47,9 @@ void SystemController::run() {
         std::cout << "Total bee count: " << beeCounter.getTotalBeeCount() << " | Free entrance count: " << beeCounter.getFreeBeeCount() << " | Filter entrance count: " << beeCounter.getFilterBeeCount() << std::endl;
         // read co2 sensor measurement value
     }
+}
+
+void SystemController::checkNextSchedulingEvent() {
+    //check current RTC time from pico -> compare to event vector to see what is next event to execute -> set timer accordingly
+
 }

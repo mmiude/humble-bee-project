@@ -9,6 +9,7 @@
 #include "MotorUnitController.h"
 #include "TrafficCounter.h"
 #include "SystemTypes.h"
+#include <vector>
 
 class SystemController {
 public:
@@ -24,6 +25,11 @@ private:
 
      QueueHandle_t controller_queue;
      TaskHandle_t task_handle;
+
+     uint32_t activeScheduleId;
+     std::vector<scheduleEvents> events;
+
+     void checkNextSchedulingEvent();
 
 };
 
