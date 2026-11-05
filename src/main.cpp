@@ -18,6 +18,7 @@
 #include "Scd30.h"
 #include "PicoI2C.h"
 #include "CellularModem.h"
+#include "PicoClock.h"
 
 
 #include "hardware/timer.h"
@@ -35,7 +36,7 @@ void vApplicationStackOverflowHook( TaskHandle_t xTask, char * pcTaskName ) {
 }
 }
 
-static bool display_formatted_epoch_time(uint32_t unixEpochSeconds) {
+/*static bool display_formatted_epoch_time(uint32_t unixEpochSeconds) {
     std::time_t epoch_s = static_cast<std::time_t>(unixEpochSeconds);
 
     std::tm* calenderInfo = std::gmtime(&epoch_s);
@@ -76,10 +77,11 @@ static uint32_t get_current_time_from_pico() {
     std::time_t t = std::mktime(&tm);
 
     return static_cast<uint32_t>(t);
-}
+}*/
 
 void dummy_task(void *params) {
 
+    PicoClock::init();
     auto controller_q = static_cast<QueueHandle_t>(params);
     std::string command;
     uint32_t epoch_s;
@@ -92,12 +94,19 @@ void dummy_task(void *params) {
                 std::cout << "enter current time: ";
                 std::cin >> epoch_s;
                 std::cin.clear();
-                display_formatted_epoch_time(epoch_s);
+                PicoClock::setUtcEpoch(epoch_s);
                 //xQueueSendToBack(controller_q, &commandToSend, 0);
             }
             else if (command == "GET") {
-                uint32_t epoch_seconds = get_current_time_from_pico();
+                uint32_t epoch_seconds = PicoClock::getUtcEpoch();
                 std::cout << "current pico time in epoch seconds: " << epoch_seconds << std::endl;
+                if (auto t = PicoClock::getUtcTm(); t != std::nullopt) {
+                    std::tm tm = t.value();
+                    char buffer[64];
+                    if (std::strftime(buffer, sizeof(buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
+                        std::cout << "Pico time: " << buffer << std::endl;
+                    }
+                }
             }
             else if (command == "JSON" || command == "json") {
                 //xQueueSendToBack(controller_q, &commandToSend, 0);
