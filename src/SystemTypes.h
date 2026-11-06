@@ -7,10 +7,13 @@
 
 #define MAX_SCHEDULING_EVENTS_PER_BATCH 28
 
-enum class CommandType : uint8_t {
+#include <cstdint>
+
+enum class CommandType {
     UPDATE_SCHEDULE,
     CALIBRATE_SYSTEM,
     RUN_NEXT_SCHEDULE_EVENT,
+    UNKNOWN
     //COLLECTION_ON, // if we need to do this manually?
     //COLLECTION_OFF // if we need to do this manually?
 };

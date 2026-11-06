@@ -19,6 +19,8 @@
 #include "PicoI2C.h"
 #include "CellularModem.h"
 #include "PicoClock.h"
+#include "JsonHandler.h"
+#include <limits>
 
 
 #include "hardware/timer.h"
@@ -36,56 +38,17 @@ void vApplicationStackOverflowHook( TaskHandle_t xTask, char * pcTaskName ) {
 }
 }
 
-/*static bool display_formatted_epoch_time(uint32_t unixEpochSeconds) {
-    std::time_t epoch_s = static_cast<std::time_t>(unixEpochSeconds);
-
-    std::tm* calenderInfo = std::gmtime(&epoch_s);
-
-    std::cout << "current time: " << std::put_time(calenderInfo, "%d-%m-%Y %H:%M:%S") << std::endl;
-
-    if (!calenderInfo) return false;
-
-    datetime_t dt = {
-        .year = static_cast<int16_t>(calenderInfo->tm_year + 1900),
-        .month = static_cast<int8_t>(calenderInfo->tm_mon + 1),
-        .day = static_cast<int8_t>(calenderInfo->tm_mday),
-        .dotw = static_cast<int8_t>(calenderInfo->tm_wday),
-        .hour = static_cast<int8_t>(calenderInfo->tm_hour),
-        .min = static_cast<int8_t>(calenderInfo->tm_min),
-        .sec = static_cast<int8_t>(calenderInfo->tm_sec)
-    };
-    rtc_init();
-    return rtc_set_datetime(&dt); // should sleep 64 micro seconds after -> then safe to call rtc_get_datetime()
-}
-
-static uint32_t get_current_time_from_pico() {
-    datetime_t dt;
-    if (!rtc_get_datetime(&dt)) std::cout << "RTC not running" << std::endl;
-
-    std::tm tm{};
-    tm.tm_year = dt.year - 1900;
-    tm.tm_mon = dt.month - 1;
-    tm.tm_mday = dt.day;
-    tm.tm_wday = dt.dotw;
-    tm.tm_hour = dt.hour;
-    tm.tm_min = dt.min;
-    tm.tm_sec = dt.sec;
-    tm.tm_isdst = 0; // not daylight saving
-
-    std::cout << "Pico's current time: " << std::put_time(&tm, "%d-%m-%Y %H:%M:%S") << std::endl;
-
-    std::time_t t = std::mktime(&tm);
-
-    return static_cast<uint32_t>(t);
-}*/
-
 void dummy_task(void *params) {
 
     PicoClock::init();
     auto controller_q = static_cast<QueueHandle_t>(params);
     std::string command;
+    std::string json;
     uint32_t epoch_s;
+    CommandType event;
     systemCommand commandToSend;
+    std::vector<scheduleEvents> s_events;
+    int event_id;
 
     while (true) {
         std::cout << "Enter command: SET/GET/JSON : " << std::flush;
@@ -109,7 +72,21 @@ void dummy_task(void *params) {
                 }
             }
             else if (command == "JSON" || command == "json") {
-                //xQueueSendToBack(controller_q, &commandToSend, 0);
+                std::cout << "enter json: " << std::flush;
+
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                // 2. Read the entire line into 'json'
+                if (std::getline(std::cin, json)) {
+                    event = JsonHandler::checkEventType(json);
+                    if (event == CommandType::UPDATE_SCHEDULE) {
+                        JsonHandler::parseScheduleEvents(json, s_events, event_id);
+                    }
+                }
+                std::cout << "**** PARSED EVENTS: ****" << std::endl;
+                for (auto &[start, end] : s_events) {
+                    std::cout << "start: " << start << std::endl;
+                    std::cout << "end: " << end << std::endl;
+                }
             }
             else std::cout << "Unknown command. try again." << std::endl;
         }

@@ -38,6 +38,11 @@ add_executable(${ProjectName}
         cloud/CellularModem.h
         utils/PicoClock.cpp
         utils/PicoClock.h
+        cloud/CloudCommunication.cpp
+        cloud/CloudCommunication.h
+        utils/JsonHandler.cpp
+        utils/JsonHandler.h
+        libs/jsmn.h
 
         #        modbus/nanomodbus.h
 #        modbus/nanomodbus.c
@@ -68,6 +73,7 @@ target_include_directories(${ProjectName} PRIVATE
         interfaces
         cloud
         utils
+        libs
         #display
         #ipstack
 )
