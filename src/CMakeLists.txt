@@ -43,6 +43,8 @@ add_executable(${ProjectName}
         utils/JsonHandler.cpp
         utils/JsonHandler.h
         libs/jsmn.h
+        shell/Shell.cpp
+        shell/Shell.h
 
         #        modbus/nanomodbus.h
 #        modbus/nanomodbus.c
@@ -74,6 +76,7 @@ target_include_directories(${ProjectName} PRIVATE
         cloud
         utils
         libs
+        shell
         #display
         #ipstack
 )

@@ -26,7 +26,7 @@ struct scheduleEvents {
 
 struct scheduleParams {
     uint32_t scheduleId;
-    uint8_t eventCount;
+    size_t eventCount;
     scheduleEvents events[MAX_SCHEDULING_EVENTS_PER_BATCH];
 };
 

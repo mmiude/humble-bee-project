@@ -21,6 +21,7 @@
 #include "PicoClock.h"
 #include "JsonHandler.h"
 #include <limits>
+#include "Shell.h"
 
 
 #include "hardware/timer.h"
@@ -156,10 +157,11 @@ int main()
 
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
     static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still*/
+    static Shell shell(controller_queue);
 
     printf("\nBoot\n");
 
-    xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);
+    //xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);
     //xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
     //xTaskCreate(modem_dummy, "DUMMY_MODEM", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
 

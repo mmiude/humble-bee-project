@@ -75,7 +75,7 @@ bool JsonHandler::parseScheduleEvents(std::string_view json, std::vector<schedul
 }
 
 bool JsonHandler::parseCommand(std::string_view json, std::vector<int>& motor_ids, int& event_id) {
-    // "event": "command", "id" : index number to SystemCommands
+
     return true;
 }
 

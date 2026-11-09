@@ -1,0 +1,39 @@
+//
+// Created by Mmiud on 11/9/2026.
+//
+
+#ifndef HUMBLE_BEE_PROJECT_SHELL_H
+#define HUMBLE_BEE_PROJECT_SHELL_H
+
+#include <string_view>
+#include <vector>
+
+#include "FreeRTOS.h"
+#include "queue.h"
+#include "task.h"
+#include "SystemTypes.h"
+
+class Shell {
+public:
+    explicit Shell(QueueHandle_t controller_q);
+
+private:
+    static void task_runner(void *params);
+    void run();
+
+    QueueHandle_t controller_queue;
+    TaskHandle_t task_handle;
+    std::vector<scheduleEvents> s_events;
+
+    static uint32_t promptInt(const std::string &prompt);
+    void processLine(std::string_view line);
+    void setTime();
+    void addSchedule();
+    void handleJson(std::string_view line); // just for testing
+    void printHelp();
+    static uint32_t convertToEpoch(int year, int month, int day, int hour, int minute);
+
+};
+
+
+#endif //HUMBLE_BEE_PROJECT_SHELL_H
