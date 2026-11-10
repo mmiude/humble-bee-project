@@ -22,6 +22,7 @@
 #include "JsonHandler.h"
 #include <limits>
 #include "Shell.h"
+#include "CLoudCommunication.h"
 
 
 #include "hardware/timer.h"
@@ -37,62 +38,6 @@ void vApplicationStackOverflowHook( TaskHandle_t xTask, char * pcTaskName ) {
     if (pcTaskName != NULL) panic("Stack overflow: %s",pcTaskName);
     else panic("Stack overflow of unnamed task");
 }
-}
-
-void dummy_task(void *params) {
-
-    PicoClock::init();
-    auto controller_q = static_cast<QueueHandle_t>(params);
-    std::string command;
-    std::string json;
-    uint32_t epoch_s;
-    CommandType event;
-    systemCommand commandToSend;
-    std::vector<scheduleEvents> s_events;
-    int event_id;
-
-    while (true) {
-        std::cout << "Enter command: SET/GET/JSON : " << std::flush;
-        if (std::cin >> command) {
-            if (command == "SET" || command == "set") {
-                std::cout << "enter current time: ";
-                std::cin >> epoch_s;
-                std::cin.clear();
-                PicoClock::setUtcEpoch(epoch_s);
-                //xQueueSendToBack(controller_q, &commandToSend, 0);
-            }
-            else if (command == "GET") {
-                uint32_t epoch_seconds = PicoClock::getUtcEpoch();
-                std::cout << "current pico time in epoch seconds: " << epoch_seconds << std::endl;
-                if (auto t = PicoClock::getUtcTm(); t != std::nullopt) {
-                    std::tm tm = t.value();
-                    char buffer[64];
-                    if (std::strftime(buffer, sizeof(buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
-                        std::cout << "Pico time: " << buffer << std::endl;
-                    }
-                }
-            }
-            else if (command == "JSON" || command == "json") {
-                std::cout << "enter json: " << std::flush;
-
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                // 2. Read the entire line into 'json'
-                if (std::getline(std::cin, json)) {
-                    event = JsonHandler::checkEventType(json);
-                    if (event == CommandType::UPDATE_SCHEDULE) {
-                        JsonHandler::parseScheduleEvents(json, s_events, event_id);
-                    }
-                }
-                std::cout << "**** PARSED EVENTS: ****" << std::endl;
-                for (auto &[start, end] : s_events) {
-                    std::cout << "start: " << start << std::endl;
-                    std::cout << "end: " << end << std::endl;
-                }
-            }
-            else std::cout << "Unknown command. try again." << std::endl;
-        }
-        vTaskDelay(pdMS_TO_TICKS(20));
-    }
 }
 
 void sensor_dummy(void *params) {
@@ -136,7 +81,6 @@ void modem_dummy(void *params) {
 int main()
 {
     stdio_init_all();
-    PicoClock::init();
 
     static motorUnitConf entranceDiskPins = {
         .motorPin1 = 2,
@@ -155,14 +99,15 @@ int main()
     };
 
     QueueHandle_t controller_queue = xQueueCreate(5, sizeof(systemCommand));
+    QueueHandle_t cloud_queue = xQueueCreate(3, sizeof(cloudData));
 
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
     static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still*/
-    static Shell shell(controller_queue);
+    static Shell shell(controller_queue, cloud_queue);
+    static CloudCommunication cloud(cloud_queue);
 
     printf("\nBoot\n");
 
-    //xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);
     //xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
     //xTaskCreate(modem_dummy, "DUMMY_MODEM", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
 

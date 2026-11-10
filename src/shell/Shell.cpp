@@ -13,7 +13,7 @@
 #include "PicoClock.h"
 
 
-Shell::Shell(QueueHandle_t controller_q) : controller_queue(controller_q) {
+Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_queue(controller_q), cloud_queue(cloud_q) {
 
     xTaskCreate(Shell::task_runner, "SHELL_TASK", 256 * 2, this, tskIDLE_PRIORITY + 1, &task_handle);
 }
@@ -60,18 +60,51 @@ int Shell::promptInt(const std::string &prompt) {
     }
 }
 
+std::string Shell::promptString(const std::string &prompt) {
+    std::string line{};
+    std::cout << prompt << std::flush;
+    if (std::getline(std::cin, line)) {
+        if (line.back() == '\r') line.pop_back();
+    }
+    return line;
+}
+
 void Shell::processLine(const std::string_view line) {
     if (line == "HELP") printHelp();
+    else if (line == "WIFI") sendCredentials();
     else if (line == "SET") setTime();
     else if (line == "ADD") addSchedule();
+    else if (line == "GET") getCurrentPicoTime();
     else std::cout << "Unknown command. Type 'HELP' for syntax.\n";
 }
 
-void Shell::setTime() {
-    // this will be asked through the modem / wifi eventually. for testing purposes we set this manually first.
-    uint32_t currentTime = promptInt(" Enter current time in EPOCH SECONDS: ");
-    std::cout << "setting pico clock with epoch: " << currentTime << "\n";
-    PicoClock::setUtcEpoch(currentTime);
+void Shell::setTime() const {
+    // send 1 to cloud -> will set the time using wifi just for testing
+    cloudData data{};
+    data.id = 2;
+    xQueueSendToBack(cloud_queue, &data, 0);
+}
+
+void Shell::sendCredentials() {
+    const std::string ssid = promptString("Enter SSID: ");
+    const std::string pwd = promptString("Enter PWD: ");
+    cloudData data{};
+    data.id = 1;
+    snprintf(data.ssid, sizeof(data.ssid), "%s", ssid.c_str());
+    snprintf(data.pwd, sizeof(data.pwd), "%s", pwd.c_str());
+    xQueueSendToBack(cloud_queue, &data, 0); // testing to set the time using wi-fi connection
+}
+
+void Shell::getCurrentPicoTime() {
+    uint32_t epoch_seconds = PicoClock::getUtcEpoch();
+    std::cout << "current pico time in epoch seconds: " << epoch_seconds << std::endl;
+    if (const auto t = PicoClock::getUtcTm(); t != std::nullopt) {
+        const std::tm tm = t.value();
+        char buffer[64];
+        if (std::strftime(buffer, sizeof(buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
+            std::cout << "Pico time: " << buffer << std::endl;
+        }
+    }
 }
 
 void Shell::addSchedule() {

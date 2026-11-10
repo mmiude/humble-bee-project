@@ -15,19 +15,23 @@
 
 class Shell {
 public:
-    explicit Shell(QueueHandle_t controller_q);
+    Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q);
 
 private:
     static void task_runner(void *params);
     void run();
 
     QueueHandle_t controller_queue;
+    QueueHandle_t cloud_queue;
     TaskHandle_t task_handle;
     std::vector<scheduleEvents> s_events;
 
     static int promptInt(const std::string &prompt);
-    void processLine(const std::string_view line);
-    void setTime();
+    static std::string promptString(const std::string &prompt);
+    void processLine(std::string_view line);
+    void setTime() const;
+    void sendCredentials();
+    void getCurrentPicoTime();
     void addSchedule();
     void handleJson(std::string_view line); // just for testing
     void printHelp();

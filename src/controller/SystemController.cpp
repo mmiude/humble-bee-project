@@ -36,11 +36,9 @@ void SystemController::run() {
         if (xQueueReceive(controller_queue, &command, pdMS_TO_TICKS(200000)) == pdPASS) { // timeout here defines how often we want to read the sensors
             switch (command.type) {
                 case CommandType::UPDATE_SCHEDULE:
-                    activeScheduleId = command.schedule.scheduleId; // we probably need to check here if it has changed or not first...
-                    events.assign(command.schedule.events, command.schedule.events + command.schedule.eventCount); // this is very much simplified now -> need to think about further...
+                    events.assign(command.schedule.events, command.schedule.events + command.schedule.eventCount);
                     std::ranges::sort(events, [] (const scheduleEvents &a, const scheduleEvents &b) {return a.start < b.start;}); // sort the vector
                     checkNextSchedulingEvent();
-                    // set the timer according to the first entry here
                     // save scheduling info to flash
                     break;
                 case CommandType::RUN_NEXT_SCHEDULE_EVENT:

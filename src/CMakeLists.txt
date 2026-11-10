@@ -3,15 +3,12 @@ add_executable(${ProjectName}
 #        critical_section.cpp
         Fmutex.cpp
         Fmutex.h
-#        blinker.cpp
-#        blinker.h
-
-#        ipstack/IPStack.cpp
-#        ipstack/IPStack.h
-#        ipstack/lwipopts.h
-#        ipstack/tls_common.c
-#        ipstack/picow_tls_client.c
-#        ipstack/lwipopts_tls.h
+        ipstack/IPStack.cpp
+        ipstack/IPStack.h
+        ipstack/lwipopts.h
+#       ipstack/tls_common.c
+#       ipstack/picow_tls_client.c
+#       ipstack/lwipopts_tls.h
 
         i2c/PicoI2C.cpp
         i2c/PicoI2C.h
@@ -45,22 +42,10 @@ add_executable(${ProjectName}
         libs/jsmn.h
         shell/Shell.cpp
         shell/Shell.h
+        utils/SntpHelper.cpp
+        utils/SntpHelper.h
 
-        #        modbus/nanomodbus.h
-#        modbus/nanomodbus.c
-#        modbus/ModbusRegister.cpp
-#        modbus/ModbusRegister.h
-#        modbus/ModbusClient.cpp
-#        modbus/ModbusClient.h
 
-#        display/framebuf.cpp
-#        display/framebuf.h
-#        display/mono_vlsb.cpp
-#        display/mono_vlsb.h
-#        display/ssd1306.cpp
-#        display/ssd1306.h
-#        display/ssd1306os.h
-#        display/ssd1306os.cpp
 )
 
 target_include_directories(${ProjectName} PRIVATE
@@ -77,8 +62,7 @@ target_include_directories(${ProjectName} PRIVATE
         utils
         libs
         shell
-        #display
-        #ipstack
+        ipstack
 )
 
 target_compile_definitions(${ProjectName} PRIVATE
@@ -93,10 +77,10 @@ target_link_libraries(${ProjectName}
         hardware_i2c
         hardware_rtc
         FreeRTOS-Kernel-Heap4
-        #pico_cyw43_arch_lwip_sys_freertos
-        #pico_lwip_mbedtls
-        #pico_mbedtls
-
+        pico_cyw43_arch_lwip_sys_freertos
+        pico_lwip_mbedtls
+        pico_mbedtls
+        pico_lwip_sntp
 )
 
 # Ignore warnings from lwip code

@@ -44,6 +44,11 @@ struct systemCommand {
     };
 };
 
+struct cloudData {
+    int id;
+    char ssid[64];
+    char pwd[64];
+};
 
 // cleaner pin definitions for stepper motor opto fork pairs
 typedef struct motorOptoForkPairConf {

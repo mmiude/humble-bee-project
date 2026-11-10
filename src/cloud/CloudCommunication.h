@@ -7,16 +7,21 @@
 
 #include <memory>
 #include "CellularModem.h"
+#include "IPStack.h"
+
 
 class CloudCommunication {
 public:
-    CloudCommunication(std::shared_ptr<CellularModem>modem_);
+    explicit CloudCommunication(QueueHandle_t cloud_queue);
 
 private:
     static void task_runner(void *params);
     void run();
 
-    std::shared_ptr<CellularModem> modem;
+    TaskHandle_t task_handle;
+    QueueHandle_t cloud_q;
+    //std::shared_ptr<CellularModem> modem;
+    std::shared_ptr<IPStack> IP_stack;
 };
 
 

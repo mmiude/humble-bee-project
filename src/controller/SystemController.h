@@ -30,7 +30,6 @@ private:
      TaskHandle_t task_handle;
      TimerHandle_t timer_handle;
 
-     uint32_t activeScheduleId;
      std::vector<scheduleEvents> events;
 
      void checkNextSchedulingEvent();
