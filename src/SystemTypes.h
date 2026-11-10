@@ -13,9 +13,9 @@ enum class CommandType {
     UPDATE_SCHEDULE,
     CALIBRATE_SYSTEM,
     RUN_NEXT_SCHEDULE_EVENT,
+    COLLECTION_ON, // if we need to do this manually?
+    COLLECTION_OFF, // if we need to do this manually?
     UNKNOWN
-    //COLLECTION_ON, // if we need to do this manually?
-    //COLLECTION_OFF // if we need to do this manually?
 };
 
 struct scheduleEvents {
@@ -53,5 +53,11 @@ typedef struct motorOptoForkPairConf {
     uint8_t motorPin4;
     uint8_t optoForkPin;
 } motorUnitConf;
+
+enum class EntranceMode {
+    PollenCollectionOff,
+    PollenCollectionOn,
+    Unknown
+};
 
 #endif //HUMBLE_BEE_PROJECT_SYSTEMTYPES_H

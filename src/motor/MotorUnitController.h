@@ -11,11 +11,7 @@
 
 class MotorUnitController {
 public:
-    enum class EntranceMode {
-        PollenCollectionOff,
-        PollenCollectionOn,
-        Unknown
-    };
+
 
     MotorUnitController(motorUnitConf entrance, motorUnitConf sample, int compartmentCount, float degreeBetweenEntranceHoles = 108.0);
     ~MotorUnitController() = default;
@@ -27,6 +23,7 @@ public:
     void setPollenCollectionOn(bool collectionOn);
     void switchSamplingCompartment();
     void resetSamplingCompartment();
+    EntranceMode getEntranceMode() const;
 
 private:
     MotorOptoForkPair entranceDisk;

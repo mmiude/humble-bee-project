@@ -25,8 +25,8 @@ private:
     TaskHandle_t task_handle;
     std::vector<scheduleEvents> s_events;
 
-    static uint32_t promptInt(const std::string &prompt);
-    void processLine(std::string_view line);
+    static int promptInt(const std::string &prompt);
+    void processLine(const std::string_view line);
     void setTime();
     void addSchedule();
     void handleJson(std::string_view line); // just for testing

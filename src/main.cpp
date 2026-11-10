@@ -136,6 +136,7 @@ void modem_dummy(void *params) {
 int main()
 {
     stdio_init_all();
+    PicoClock::init();
 
     static motorUnitConf entranceDiskPins = {
         .motorPin1 = 2,

@@ -85,3 +85,7 @@ void MotorUnitController::resetSamplingCompartment() { // user must somehow conf
         currentSamplingCompartment = 1;
     }
 }
+
+EntranceMode MotorUnitController::getEntranceMode() const {
+    return currentEntranceMode;
+}

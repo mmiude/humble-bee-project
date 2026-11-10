@@ -15,7 +15,7 @@
 
 Shell::Shell(QueueHandle_t controller_q) : controller_queue(controller_q) {
 
-    xTaskCreate(Shell::task_runner, "SHELL_TASK", 256, this, tskIDLE_PRIORITY + 1, &task_handle);
+    xTaskCreate(Shell::task_runner, "SHELL_TASK", 256 * 2, this, tskIDLE_PRIORITY + 1, &task_handle);
 }
 
 void Shell::task_runner(void *params) {
@@ -35,7 +35,10 @@ void Shell::run() {
 
     while (true) {
         if (std::getline(std::cin, line)) {
-            if (!line.empty()) processLine(line);
+            if (!line.empty()) {
+                if (line.back() == '\r') line.pop_back();
+                processLine(line);
+            }
             line.clear();
             std::cout << "> " << std::flush;
         }
@@ -44,7 +47,7 @@ void Shell::run() {
     }
 }
 
-uint32_t Shell::promptInt(const std::string &prompt) {
+int Shell::promptInt(const std::string &prompt) {
     std::string line;
     int value = 0;
     while (true) {
@@ -57,7 +60,7 @@ uint32_t Shell::promptInt(const std::string &prompt) {
     }
 }
 
-void Shell::processLine(std::string_view line) {
+void Shell::processLine(const std::string_view line) {
     if (line == "HELP") printHelp();
     else if (line == "SET") setTime();
     else if (line == "ADD") addSchedule();
@@ -67,6 +70,7 @@ void Shell::processLine(std::string_view line) {
 void Shell::setTime() {
     // this will be asked through the modem / wifi eventually. for testing purposes we set this manually first.
     uint32_t currentTime = promptInt(" Enter current time in EPOCH SECONDS: ");
+    std::cout << "setting pico clock with epoch: " << currentTime << "\n";
     PicoClock::setUtcEpoch(currentTime);
 }
 
@@ -106,16 +110,15 @@ void Shell::addSchedule() {
         std::string line;
         std::cout << "\n Add another scheduling entry? (y/n): " << std::flush;
         if (std::getline(std::cin, line)) {
-            if (line == "n" || line == "N") addMore = false;
+            if (line == "n\r" || line == "N\r") addMore = false;
         }
      }
 
-    scheduleParams s_params = {.scheduleId = 0, .eventCount = s_events.size(), .events{}};
+    systemCommand cmd = {.type = CommandType::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = s_events.size(), .events{}}};
     for (auto index = 0; const auto &e : s_events) {
-        std::cout << "event: " << e.start << e.end << std::endl;
-        s_params.events[index++] = e;
+        cmd.schedule.events[index++] = e;
     }
-    xQueueSendToBack(controller_queue, &s_params, 0);
+    xQueueSendToBack(controller_queue, &cmd, 0);
 }
 
 void Shell::handleJson(std::string_view line) {

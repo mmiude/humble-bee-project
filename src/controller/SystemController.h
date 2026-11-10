@@ -11,12 +11,15 @@
 #include "SystemTypes.h"
 #include <vector>
 
+#include "timers.h"
+
 class SystemController {
 public:
      SystemController(std::shared_ptr<MotorUnitController> motorCont, uint8_t optoForkPin1, uint8_t optoForkPin2, QueueHandle_t controller_q);
      ~SystemController() = default;
 
 private:
+     static void event_timer_callback(TimerHandle_t xTimer);
      static void task_runner(void *params);
      void run();
 
@@ -25,6 +28,7 @@ private:
 
      QueueHandle_t controller_queue;
      TaskHandle_t task_handle;
+     TimerHandle_t timer_handle;
 
      uint32_t activeScheduleId;
      std::vector<scheduleEvents> events;
