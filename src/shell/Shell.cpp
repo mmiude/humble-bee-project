@@ -13,18 +13,10 @@
 #include "PicoClock.h"
 
 
-
-std::map<std::string, std::function<void(Shell&)>> Shell::commandMap = {
-    {"HELP", &Shell::printHelp},
-    {"WIFI", &Shell::sendCredentials},
-    {"SET", &Shell::setTime},
-    {"ADD", &Shell::addSchedule},
-    {"GET", &Shell::getCurrentPicoTime}
-};
-
 Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_queue(controller_q), cloud_queue(cloud_q) {
 
     xTaskCreate(Shell::task_runner, "SHELL_TASK", 256 * 2, this, tskIDLE_PRIORITY + 1, &task_handle);
+    Shell::initCommandMap();
 }
 
 void Shell::task_runner(void *params) {
@@ -34,6 +26,7 @@ void Shell::task_runner(void *params) {
 
 void Shell::run() {
     // main task logic here
+
     std::string line;
 
     std::cout << "\n=====================================\n";
@@ -54,6 +47,16 @@ void Shell::run() {
 
         vTaskDelay(pdMS_TO_TICKS(20));
     }
+}
+
+void Shell::initCommandMap() {
+    commandMap = {
+        {"HELP", std::bind(&Shell::printHelp, this)},
+        {"WIFI",std::bind(&Shell::sendCredentials, this)},
+        {"SET", std::bind(&Shell::setTime, this)},
+        {"ADD", std::bind(&Shell::addSchedule, this)},
+        {"GET", std::bind(&Shell::getCurrentPicoTime, this)}
+    };
 }
 
 int Shell::promptInt(const std::string &prompt) {
@@ -79,24 +82,24 @@ std::string Shell::promptString(const std::string &prompt) {
 }
 
 void Shell::processLine(const std::string &line) {
-    if (const auto search = commandMap.find(line); search != commandMap.end()) {
-        search->second(*this);
+    if (const auto command = commandMap.find(line); command != commandMap.end()) {
+        command->second();
     } else std::cout << "Unknown command. Type 'HELP' for syntax.\n";
 }
 
 void Shell::setTime() const {
-    cloudData data{};
-    data.id = 2;
+    cloudCommand data{};
+    data.type = SystemEvent::SET_TIME;
     xQueueSendToBack(cloud_queue, &data, 0);
 }
 
 void Shell::sendCredentials() {
     const std::string ssid = promptString("Enter SSID: ");
     const std::string pwd = promptString("Enter PWD: ");
-    cloudData data{};
-    data.id = 1;
-    snprintf(data.ssid, sizeof(data.ssid), "%s", ssid.c_str());
-    snprintf(data.pwd, sizeof(data.pwd), "%s", pwd.c_str());
+    cloudCommand data{};
+    data.type = SystemEvent::WIFI_CREDENTIALS;
+    snprintf(data.credentials.ssid, sizeof(data.credentials.ssid), "%s", ssid.c_str());
+    snprintf(data.credentials.pwd, sizeof(data.credentials.pwd), "%s", pwd.c_str());
     xQueueSendToBack(cloud_queue, &data, 0); // testing to set the time using wi-fi connection
 }
 
@@ -152,7 +155,7 @@ void Shell::addSchedule() {
         }
      }
 
-    systemCommand cmd = {.type = CommandType::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = s_events.size(), .events{}}};
+    systemCommand cmd = {.type = SystemEvent::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = s_events.size(), .events{}}};
     for (auto index = 0; const auto &e : s_events) {
         cmd.schedule.events[index++] = e;
     }

@@ -99,7 +99,7 @@ int main()
     };
 
     QueueHandle_t controller_queue = xQueueCreate(5, sizeof(systemCommand));
-    QueueHandle_t cloud_queue = xQueueCreate(3, sizeof(cloudData));
+    QueueHandle_t cloud_queue = xQueueCreate(3, sizeof(cloudCommand));
 
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
     static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still*/

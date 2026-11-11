@@ -15,7 +15,7 @@
 
 class JsonHandler {
 public:
-    static CommandType checkEventType(std::string_view json);
+    static SystemEvent checkEventType(std::string_view json);
     static bool parseScheduleEvents(std::string_view json, std::vector<scheduleEvents>& events, int& event_id);
     static bool parseCommand(std::string_view json, std::vector<int>& motor_ids, int& event_id);
     static void serializeToJson(); // think about later -> for serializing outgoing messages to cloud

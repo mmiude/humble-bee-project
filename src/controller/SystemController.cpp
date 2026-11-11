@@ -17,7 +17,7 @@ motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), c
 
 void SystemController::event_timer_callback(TimerHandle_t xTimer) {
     auto instance = static_cast<SystemController*>(pvTimerGetTimerID(xTimer));
-    systemCommand cmd = {.type = CommandType::RUN_NEXT_SCHEDULE_EVENT, .schedule{}};
+    systemCommand cmd = {.type = SystemEvent::RUN_NEXT_SCHEDULE_EVENT, .schedule{}};
     xQueueSendToBack(instance->controller_queue, &cmd, 0);
 }
 
@@ -35,18 +35,18 @@ void SystemController::run() {
     while (true) {
         if (xQueueReceive(controller_queue, &command, pdMS_TO_TICKS(200000)) == pdPASS) { // timeout here defines how often we want to read the sensors
             switch (command.type) {
-                case CommandType::UPDATE_SCHEDULE:
-                    events.assign(command.schedule.events, command.schedule.events + command.schedule.eventCount); // deque ehkä mielummin? 
+                case SystemEvent::UPDATE_SCHEDULE:
+                    events.assign(command.schedule.events, command.schedule.events + command.schedule.eventCount); // deque ehkä mielummin?
                     std::ranges::sort(events, [] (const scheduleEvents &a, const scheduleEvents &b) {return a.start < b.start;}); // sort the vector
                     checkNextSchedulingEvent();
                     // save scheduling info to flash
                     break;
-                case CommandType::RUN_NEXT_SCHEDULE_EVENT:
+                case SystemEvent::RUN_NEXT_SCHEDULE_EVENT:
                     checkNextSchedulingEvent();
                     // this is sent through the timer
                     // run command and set the timer according to the next entry
                     break;
-                case CommandType::CALIBRATE_SYSTEM:
+                case SystemEvent::CALIBRATE_SYSTEM:
                     // calibrate motors according to the motor id
                     break;
                 default:

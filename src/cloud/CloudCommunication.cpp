@@ -18,15 +18,15 @@ void CloudCommunication::task_runner(void *params) {
 }
 
 void CloudCommunication::run() {
-   cloudData data{};
+   cloudCommand data{};
 
    while (true) {
       if (xQueueReceive(cloud_q, &data, portMAX_DELAY) == pdPASS) {
-         if (data.id == 1) {
-            std::cout << "connecting with ssid: " << data.ssid << "\n";
-            IP_stack = std::make_shared<IPStack>(data.ssid, data.pwd);
+         if (data.type == SystemEvent::WIFI_CREDENTIALS) {
+            std::cout << "connecting with ssid: " << data.credentials.ssid << "\n";
+            IP_stack = std::make_shared<IPStack>(data.credentials.ssid, data.credentials.pwd);
          }
-         else if (data.id == 2) {
+         else if (data.type == SystemEvent::SET_TIME) {
             std::cout << "synch pico's RTC clock" << std::endl;
             SntpHelper::addServer("pool.ntp.org");
             SntpHelper::setTimezone(2, 0);

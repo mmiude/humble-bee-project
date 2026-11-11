@@ -8,27 +8,27 @@
 #include <charconv>
 
 
-CommandType JsonHandler::checkEventType(std::string_view json) {
+SystemEvent JsonHandler::checkEventType(std::string_view json) {
     jsmn_parser parser;
     jsmn_init(&parser);
     std::vector<jsmntok_t> tokens(20);
 
     if (const int tokens_n = jsmn_parse(&parser, json.data(), json.length(), tokens.data(), tokens.size()); tokens_n < 1 || tokens[0].type != JSMN_OBJECT) {
         std:: cout << "Object expected" << std::endl;
-        return CommandType::UNKNOWN;
+        return SystemEvent::UNKNOWN;
     }
 
     const int index = checkToken(json, tokens.data(), tokens.size(), "event");
 
-    if (index == -1) return CommandType::UNKNOWN;
+    if (index == -1) return SystemEvent::UNKNOWN;
 
     const auto& value_t = tokens[index + 1];
     const std::string_view value = json.substr(value_t.start, value_t.end - value_t.start);
 
-    if (value == "schedule") return CommandType::UPDATE_SCHEDULE;
-    if (value == "calibrate") return CommandType::CALIBRATE_SYSTEM;
+    if (value == "schedule") return SystemEvent::UPDATE_SCHEDULE;
+    if (value == "calibrate") return SystemEvent::CALIBRATE_SYSTEM;
 
-    return CommandType::UNKNOWN;
+    return SystemEvent::UNKNOWN;
 
 }
 

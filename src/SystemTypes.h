@@ -9,12 +9,17 @@
 
 #include <cstdint>
 
-enum class CommandType {
+enum class SystemEvent {
     UPDATE_SCHEDULE,
     CALIBRATE_SYSTEM,
     RUN_NEXT_SCHEDULE_EVENT,
     COLLECTION_ON, // if we need to do this manually?
     COLLECTION_OFF, // if we need to do this manually?
+
+    WIFI_CREDENTIALS,
+    SENSOR_DATA,
+    SET_TIME,
+
     UNKNOWN
 };
 
@@ -36,7 +41,7 @@ struct calibrationParams {
 
 // passing trivially copyable events from cloud to controller
 struct systemCommand {
-    CommandType type;
+    SystemEvent type;
 
     union {
         scheduleParams schedule;
@@ -44,10 +49,25 @@ struct systemCommand {
     };
 };
 
-struct cloudData {
-    int id;
+struct wifiCredentials {
     char ssid[64];
     char pwd[64];
+};
+
+struct sensorData {
+    float co2;
+    int collectionTraffic;
+    int freeTraffic;
+};
+
+struct cloudCommand {
+    SystemEvent type;
+
+    union {
+        wifiCredentials credentials;
+        sensorData sensor;
+        //log entries
+    };
 };
 
 // cleaner pin definitions for stepper motor opto fork pairs

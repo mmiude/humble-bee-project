@@ -27,8 +27,10 @@ private:
     QueueHandle_t cloud_queue;
     TaskHandle_t task_handle;
     std::vector<scheduleEvents> s_events;
-    static std::map<std::string, std::function<void(Shell&)>> commandMap;
+    std::map<std::string, std::function<void()>> commandMap;
+    //std::map<std::string, std::function<void(Shell &shell)>> commandMap;
 
+    void initCommandMap();
     static int promptInt(const std::string &prompt);
     static std::string promptString(const std::string &prompt);
     void processLine(const std::string &line);
