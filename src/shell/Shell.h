@@ -5,8 +5,10 @@
 #ifndef HUMBLE_BEE_PROJECT_SHELL_H
 #define HUMBLE_BEE_PROJECT_SHELL_H
 
+#include <functional>
 #include <string_view>
 #include <vector>
+#include <map>
 
 #include "FreeRTOS.h"
 #include "queue.h"
@@ -25,10 +27,11 @@ private:
     QueueHandle_t cloud_queue;
     TaskHandle_t task_handle;
     std::vector<scheduleEvents> s_events;
+    static std::map<std::string, std::function<void(Shell&)>> commandMap;
 
     static int promptInt(const std::string &prompt);
     static std::string promptString(const std::string &prompt);
-    void processLine(std::string_view line);
+    void processLine(const std::string &line);
     void setTime() const;
     void sendCredentials();
     void getCurrentPicoTime();

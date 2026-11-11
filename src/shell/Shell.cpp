@@ -13,6 +13,15 @@
 #include "PicoClock.h"
 
 
+
+std::map<std::string, std::function<void(Shell&)>> Shell::commandMap = {
+    {"HELP", &Shell::printHelp},
+    {"WIFI", &Shell::sendCredentials},
+    {"SET", &Shell::setTime},
+    {"ADD", &Shell::addSchedule},
+    {"GET", &Shell::getCurrentPicoTime}
+};
+
 Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_queue(controller_q), cloud_queue(cloud_q) {
 
     xTaskCreate(Shell::task_runner, "SHELL_TASK", 256 * 2, this, tskIDLE_PRIORITY + 1, &task_handle);
@@ -69,17 +78,13 @@ std::string Shell::promptString(const std::string &prompt) {
     return line;
 }
 
-void Shell::processLine(const std::string_view line) {
-    if (line == "HELP") printHelp();
-    else if (line == "WIFI") sendCredentials();
-    else if (line == "SET") setTime();
-    else if (line == "ADD") addSchedule();
-    else if (line == "GET") getCurrentPicoTime();
-    else std::cout << "Unknown command. Type 'HELP' for syntax.\n";
+void Shell::processLine(const std::string &line) {
+    if (const auto search = commandMap.find(line); search != commandMap.end()) {
+        search->second(*this);
+    } else std::cout << "Unknown command. Type 'HELP' for syntax.\n";
 }
 
 void Shell::setTime() const {
-    // send 1 to cloud -> will set the time using wifi just for testing
     cloudData data{};
     data.id = 2;
     xQueueSendToBack(cloud_queue, &data, 0);
@@ -113,7 +118,7 @@ void Shell::addSchedule() {
     while (addMore) {
         std::cout << "\n ******* Add New Scheduling Entry *******\n";
 
-        std::cout << "Enter START Time:\n";
+        std::cout << "Enter START Time:\n"; // yhellä formaatilla koko rimpsu
         int year_s = promptInt(" Year: ");
         int month_s = promptInt(" Month (1-12): ");
         int day_s = promptInt(" Day (1-31): ");
