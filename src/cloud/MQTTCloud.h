@@ -33,7 +33,8 @@ private:
     bool connected;
 
     void connect();
-    void publish(const char *buf);
+    void publish(char *buf);
+    static void messageCallback(MQTT::MessageData &md);
 };
 
 #endif //HUMBLE_BEE_PROJECT_MQTTCLOUD_H

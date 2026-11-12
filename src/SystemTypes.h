@@ -19,6 +19,7 @@ enum class SystemEvent {
     WIFI_CREDENTIALS,
     SENSOR_DATA,
     SET_TIME,
+    GET_TIME,
 
     UNKNOWN
 };
@@ -66,7 +67,7 @@ struct cloudCommand {
     union {
         wifiCredentials credentials;
         sensorData sensor;
-        //log entries
+        char buffer[64];
     };
 };
 

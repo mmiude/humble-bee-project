@@ -52,7 +52,7 @@ void Shell::run() {
             std::cout << "> " << std::flush;
         }
 
-        vTaskDelay(pdMS_TO_TICKS(20));
+        vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
 
@@ -102,14 +102,16 @@ void Shell::sendCredentials() {
 }
 
 void Shell::getCurrentPicoTime() {
+    cloudCommand data{};
     uint32_t epoch_seconds = PicoClock::getUtcEpoch();
     std::cout << "current pico time in epoch seconds: " << epoch_seconds << std::endl;
     if (const auto t = PicoClock::getUtcTm(); t != std::nullopt) {
         const std::tm tm = t.value();
-        char buffer[64];
-        if (std::strftime(buffer, sizeof(buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
-            std::cout << "Pico time: " << buffer << std::endl;
+        if (std::strftime(data.buffer, sizeof(data.buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
+            std::cout << "Pico time: " << data.buffer << std::endl;
         }
+        data.type = SystemEvent::GET_TIME;
+        xQueueSendToBack(cloud_queue, &data, 0);
     }
 }
 
