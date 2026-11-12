@@ -16,7 +16,14 @@
 Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_queue(controller_q), cloud_queue(cloud_q) {
 
     xTaskCreate(Shell::task_runner, "SHELL_TASK", 256 * 2, this, tskIDLE_PRIORITY + 1, &task_handle);
-    Shell::initCommandMap();
+
+    commandMap = {
+        {"HELP", std::bind(&Shell::printHelp, this)},
+        {"WIFI",std::bind(&Shell::sendCredentials, this)},
+        {"SET", std::bind(&Shell::setTime, this)},
+        {"ADD", std::bind(&Shell::addSchedule, this)},
+        {"GET", std::bind(&Shell::getCurrentPicoTime, this)}
+    };
 }
 
 void Shell::task_runner(void *params) {
@@ -49,15 +56,6 @@ void Shell::run() {
     }
 }
 
-void Shell::initCommandMap() {
-    commandMap = {
-        {"HELP", std::bind(&Shell::printHelp, this)},
-        {"WIFI",std::bind(&Shell::sendCredentials, this)},
-        {"SET", std::bind(&Shell::setTime, this)},
-        {"ADD", std::bind(&Shell::addSchedule, this)},
-        {"GET", std::bind(&Shell::getCurrentPicoTime, this)}
-    };
-}
 
 int Shell::promptInt(const std::string &prompt) {
     std::string line;
@@ -116,45 +114,18 @@ void Shell::getCurrentPicoTime() {
 }
 
 void Shell::addSchedule() {
-    bool addMore = true;
-
-    while (addMore) {
-        std::cout << "\n ******* Add New Scheduling Entry *******\n";
-
-        std::cout << "Enter START Time:\n"; // yhellä formaatilla koko rimpsu
-        int year_s = promptInt(" Year: ");
-        int month_s = promptInt(" Month (1-12): ");
-        int day_s = promptInt(" Day (1-31): ");
-        int hour_s = promptInt(" Hour (0-23) ");
-        int min_s = promptInt(" Minute (0-59) ");
-
-        uint32_t startEpoch_s = convertToEpoch(year_s, month_s, day_s, hour_s, min_s);
-
-        std::cout << "\nEnter END Time:\n";
-        int year_e = promptInt(" Year: ");
-        int month_e = promptInt(" Month (1-12): ");
-        int day_e = promptInt(" Day (1-31): ");
-        int hour_e = promptInt(" Hour (0-23) ");
-        int min_e = promptInt(" Minute (0-59) ");
-
-        uint32_t endEpoch_s = convertToEpoch(year_e, month_e, day_e, hour_e, min_e);
-
-        if (endEpoch_s <= startEpoch_s) std::cout << "\n[ERROR] End time must be after start time!\n";
-        else {
-            scheduleEvents event = {.start = startEpoch_s, .end = endEpoch_s};
-            if (s_events.size() < MAX_SCHEDULING_EVENTS_PER_BATCH ) s_events.push_back(event);
-            else {
-                std::cout << "Entries full. Sending to controller.\n";
-                addMore = false;
-            }
-        }
-        std::string line;
-        std::cout << "\n Add another scheduling entry? (y/n): " << std::flush;
-        if (std::getline(std::cin, line)) {
-            if (line == "n\r" || line == "N\r") addMore = false;
+    std::string line{};
+    std::cout << "\n --------- Add New Scheduling Entry ---------\n";
+    while (line != "q") {
+        line.clear();
+        if (s_events.size() <  MAX_SCHEDULING_EVENTS_PER_BATCH) {
+            line = promptString(R"(Enter start and end time ("year:month:day:hour:min-day:hour:min") or "q" to quit: )");
+            checkSchedulingLine(line);
+        } else {
+            std::cout << "scheduling entries full. sending forward. " << "\n";
+            line = "q";
         }
      }
-
     systemCommand cmd = {.type = SystemEvent::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = s_events.size(), .events{}}};
     for (auto index = 0; const auto &e : s_events) {
         cmd.schedule.events[index++] = e;
@@ -162,12 +133,28 @@ void Shell::addSchedule() {
     xQueueSendToBack(controller_queue, &cmd, 0);
 }
 
-void Shell::handleJson(std::string_view line) {
+void Shell::printHelp() {
 
 }
 
-void Shell::printHelp() {
+void Shell::checkSchedulingLine(const std::string &line) {
 
+    int yy{}, mo{}, day_s{}, hour_s{}, min_s{}, day_e{}, hour_e{}, min_e{};
+    int parsed = sscanf(line.c_str(), "%d:%d:%d:%d:%d-%d:%d:%d", &yy, &mo, &day_s, &hour_s, &min_s, &day_e, &hour_e, &min_e);
+
+    //std::cout << "line: " << line << "\n";
+    //std::cout << "y: " << yy << " m: " << mo << " d_s: " << day_s << " h_s: " << hour_s << " m_s: " << min_s << " d_e: " << day_e << " h_e: " << hour_e << " m_e: " << min_e << "\n";
+    if (parsed == 8) {
+        uint32_t start_epoch = convertToEpoch(yy, mo, day_s, hour_s, min_s);
+        uint32_t end_epoch = convertToEpoch(yy, mo, day_e, hour_e, min_e);
+
+        if (end_epoch <= start_epoch) std::cout << "\n[ERROR] End time must be after start time!\n";
+        else {
+            scheduleEvents event = {.start = start_epoch, .end = end_epoch};
+            s_events.push_back(event);
+        }
+
+    } else std::cout << "[ERROR] while parsing line: " << line << "\n";
 }
 
 uint32_t Shell::convertToEpoch(int year, int month, int day, int hour, int min) {

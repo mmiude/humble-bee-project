@@ -28,9 +28,7 @@ private:
     TaskHandle_t task_handle;
     std::vector<scheduleEvents> s_events;
     std::map<std::string, std::function<void()>> commandMap;
-    //std::map<std::string, std::function<void(Shell &shell)>> commandMap;
 
-    void initCommandMap();
     static int promptInt(const std::string &prompt);
     static std::string promptString(const std::string &prompt);
     void processLine(const std::string &line);
@@ -38,10 +36,9 @@ private:
     void sendCredentials();
     void getCurrentPicoTime();
     void addSchedule();
-    void handleJson(std::string_view line); // just for testing
     void printHelp();
+    void checkSchedulingLine(const std::string &line);
     static uint32_t convertToEpoch(int year, int month, int day, int hour, int minute);
-
 };
 
 
