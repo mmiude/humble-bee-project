@@ -23,6 +23,7 @@
 #include <limits>
 #include "Shell.h"
 #include "CLoudCommunication.h"
+#include "MQTTCloud.h"
 
 
 #include "hardware/timer.h"
@@ -104,7 +105,8 @@ int main()
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
     static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still*/
     static Shell shell(controller_queue, cloud_queue);
-    static CloudCommunication cloud(cloud_queue);
+    //static CloudCommunication cloud(cloud_queue);
+    static MQTTCloud cloud(cloud_queue, "humblebee", "192.168.1.123", 1883);
 
     printf("\nBoot\n");
 

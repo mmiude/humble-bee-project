@@ -1,3 +1,5 @@
+file(GLOB MQTT_SOURCES "paho.mqtt.embedded-c/MQTTPacket/src/*.c")
+
 add_executable(${ProjectName}
         main.cpp
 #        critical_section.cpp
@@ -6,6 +8,9 @@ add_executable(${ProjectName}
         ipstack/IPStack.cpp
         ipstack/IPStack.h
         ipstack/lwipopts.h
+        ipstack/Countdown.cpp
+        ipstack/Countdown.h
+        ${MQTT_SOURCES}
 #       ipstack/tls_common.c
 #       ipstack/picow_tls_client.c
 #       ipstack/lwipopts_tls.h
@@ -44,6 +49,13 @@ add_executable(${ProjectName}
         shell/Shell.h
         utils/SntpHelper.cpp
         utils/SntpHelper.h
+        cloud/MQTTCloud.cpp
+        cloud/MQTTCloud.h
+        interfaces/ITransport.h
+        cloud/WiFi.cpp
+        cloud/WiFi.h
+        ipstack/IPStackPaho.cpp
+        ipstack/IPStackPaho.h
 
 
 )
@@ -63,6 +75,8 @@ target_include_directories(${ProjectName} PRIVATE
         libs
         shell
         ipstack
+        paho.mqtt.embedded-c/MQTTPacket/src
+        paho.mqtt.embedded-c/MQTTClient/src
 )
 
 target_compile_definitions(${ProjectName} PRIVATE

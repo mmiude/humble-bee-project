@@ -1,0 +1,39 @@
+//
+// Created by Mmiud on 11/12/2026.
+//
+
+#ifndef HUMBLE_BEE_PROJECT_MQTTCLOUD_H
+#define HUMBLE_BEE_PROJECT_MQTTCLOUD_H
+
+#include <cstring>
+#include <string>
+#include "IPstackPaho.h"
+#include "Countdown.h"
+#include "MQTTClient.h"
+#include "FreeRTOS.h"
+#include "queue.h"
+#include "task.h"
+
+class MQTTCloud {
+public:
+    MQTTCloud(QueueHandle_t cloud_queue, const char *topic_, const char *ipaddress_, int port_);
+    ~MQTTCloud() = default;
+private:
+    static void task_runner(void *params);
+    void run();
+
+    TaskHandle_t task_handle;
+    QueueHandle_t cloud_q;
+
+    IPStackPaho IP_stack;
+    const char *topic;
+    const char *ip_addr;
+    int port;
+    MQTT::Client<IPStackPaho, Countdown> client;
+    bool connected;
+
+    void connect();
+    void publish(const char *buf);
+};
+
+#endif //HUMBLE_BEE_PROJECT_MQTTCLOUD_H
