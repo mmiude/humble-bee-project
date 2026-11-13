@@ -113,7 +113,7 @@ err_t WiFi::tcp_client_connected(void *arg, struct tcp_pcb *tpcb, err_t err) {
  */
 err_t WiFi::tcp_client_poll(void *arg, struct tcp_pcb *tpcb) {
     //auto state = static_cast<IPStack *>(arg);
-    DEBUG_printf("tcp_client_poll\n");
+    //DEBUG_printf("tcp_client_poll\n");
     return ERR_OK;
 }
 

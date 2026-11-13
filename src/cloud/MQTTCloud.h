@@ -16,14 +16,16 @@
 
 class MQTTCloud {
 public:
-    MQTTCloud(QueueHandle_t cloud_queue, const char *topic_, const char *ipaddress_, int port_);
+    MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const char *topic_, const char *ipaddress_, int port_);
     ~MQTTCloud() = default;
 private:
     static void task_runner(void *params);
     void run();
 
+    static MQTTCloud *instance;
     TaskHandle_t task_handle;
     QueueHandle_t cloud_q;
+    QueueHandle_t controller_q;
 
     IPStackPaho IP_stack;
     const char *topic;
@@ -31,10 +33,13 @@ private:
     int port;
     MQTT::Client<IPStackPaho, Countdown> client;
     bool connected;
+    std::string receivedMsg;
 
     void connect();
     void publish(char *buf);
     static void messageCallback(MQTT::MessageData &md);
+    void handleIncomingMessage(const char *msg);
+
 };
 
 #endif //HUMBLE_BEE_PROJECT_MQTTCLOUD_H

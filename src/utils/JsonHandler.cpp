@@ -33,6 +33,9 @@ SystemEvent JsonHandler::checkEventType(std::string_view json) {
 }
 
 bool JsonHandler::parseScheduleEvents(std::string_view json, std::vector<scheduleEvents>& events, int& event_id) {
+
+    std::cout << "parsing line: " << json << std::endl;
+
     jsmn_parser parser;
     jsmn_init(&parser);
     std::vector<jsmntok_t> tokens(128);
@@ -56,19 +59,13 @@ bool JsonHandler::parseScheduleEvents(std::string_view json, std::vector<schedul
 
     for (int i = 0; i < array_t.size; i++) {
         const auto& value_t = tokens[index++];
-        std::cout << "value_t: " << json.substr(value_t.start, value_t.end - value_t.start) << "size" << value_t.size <<  std::endl;
-        for (int k = 0; k < value_t.size; k++) {
-            auto key = json.substr(tokens[index].start, tokens[index].end - tokens[index].start);
-            ++index;
-            auto value = json.substr(tokens[index].start, tokens[index].end - tokens[index].start);
-            ++index;
-            if (key == "start") {
-                if (auto [ptr, ec] = std::from_chars(value.data(), value.data() + value.size(), schedule_event.start); ec != std::errc{}) return false; // if conversion is not possible
-            }
-            else if (key == "end") {
-                if (auto [ptr, ec] = std::from_chars(value.data(), value.data() + value.size(), schedule_event.end); ec != std::errc{}) return false; // if conversion is not possible
-            }
-        }
+        //std::cout << "value_t: " << json.substr(value_t.start, value_t.end - value_t.start) << "size" << value_t.size <<  std::endl;
+        auto start_value = json.substr(tokens[index].start, tokens[index].end - tokens[index].start);
+        ++index;
+        auto end_value = json.substr(tokens[index].start, tokens[index].end - tokens[index].start);
+        ++index;
+        if (auto [ptr, ec] = std::from_chars(start_value.data(), start_value.data() + start_value.size(), schedule_event.start); ec != std::errc{}) return false; // if conversion is not possible
+        if (auto [ptr, ec] = std::from_chars(end_value.data(), end_value.data() + end_value.size(), schedule_event.end); ec != std::errc{}) return false; // if conversion is not possible
         events.push_back(schedule_event);
     }
     return true;

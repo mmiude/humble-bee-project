@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include "PicoClock.h"
+#include "pico/stdio.h"
 
 
 Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_queue(controller_q), cloud_queue(cloud_q) {
@@ -32,51 +33,49 @@ void Shell::task_runner(void *params) {
 }
 
 void Shell::run() {
-    // main task logic here
-
     std::string line;
 
     std::cout << "\n=====================================\n";
     std::cout << " Shell ready\n";
     std::cout << " Type 'help' for available commands\n";
     std::cout << "=====================================\n";
-    std::cout << "> " << std::flush;
 
     while (true) {
-        if (std::getline(std::cin, line)) {
-            if (!line.empty()) {
-                if (line.back() == '\r') line.pop_back();
-                processLine(line);
-            }
-            line.clear();
-            std::cout << "> " << std::flush;
+        line = promptString("> ");
+        if (!line.empty()) {
+            processLine(line);
         }
-
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
-}
-
-
-int Shell::promptInt(const std::string &prompt) {
-    std::string line;
-    int value = 0;
-    while (true) {
-        std::cout << prompt << std::flush;
-        if (std::getline(std::cin, line)) {
-            auto res = std::from_chars(line.data(), line.data() + line.size(), value);
-            if (res.ec == std::errc{}) return value;
-        }
-        std::cout << "invalid input. Enter integers only." << std::endl;
     }
 }
 
 std::string Shell::promptString(const std::string &prompt) {
+
     std::string line{};
     std::cout << prompt << std::flush;
-    if (std::getline(std::cin, line)) {
-        if (line.back() == '\r') line.pop_back();
+
+    while (true) {
+        int ch = getchar_timeout_us(10);
+
+        if (ch != PICO_ERROR_TIMEOUT && ch >= 0) {
+            if (ch == '\n' || ch == '\r') {
+                std::cout << "\r\n";
+                if (!line.empty()) {
+                    return line;
+                    line.clear();
+                }
+                std::cout << "> " << std::flush;
+            }
+            else if (ch == '\b' || ch == 127) {
+                if (!line.empty()) {
+                    line.pop_back();
+                    std::cout << "\b \b" << std::flush;
+                }
+            } else {
+                line.push_back(static_cast<char>(ch));
+                std::cout << static_cast<char>(ch) << std::flush;
+            }
+        } else vTaskDelay(pdMS_TO_TICKS(50));
     }
-    return line;
 }
 
 void Shell::processLine(const std::string &line) {
@@ -121,7 +120,7 @@ void Shell::addSchedule() {
     while (line != "q") {
         line.clear();
         if (s_events.size() <  MAX_SCHEDULING_EVENTS_PER_BATCH) {
-            line = promptString(R"(Enter start and end time ("year:month:day:hour:min-day:hour:min") or "q" to quit: )");
+            line = promptString(R"(Enter start and end time ("year/month/day_hour:min-day_hour:min") or "q" to quit: )");
             checkSchedulingLine(line);
         } else {
             std::cout << "scheduling entries full. sending forward. " << "\n";
@@ -142,10 +141,8 @@ void Shell::printHelp() {
 void Shell::checkSchedulingLine(const std::string &line) {
 
     int yy{}, mo{}, day_s{}, hour_s{}, min_s{}, day_e{}, hour_e{}, min_e{};
-    int parsed = sscanf(line.c_str(), "%d:%d:%d:%d:%d-%d:%d:%d", &yy, &mo, &day_s, &hour_s, &min_s, &day_e, &hour_e, &min_e);
+    int parsed = sscanf(line.c_str(), "%d/%d/%d_%d:%d-%d_%d:%d", &yy, &mo, &day_s, &hour_s, &min_s, &day_e, &hour_e, &min_e);
 
-    //std::cout << "line: " << line << "\n";
-    //std::cout << "y: " << yy << " m: " << mo << " d_s: " << day_s << " h_s: " << hour_s << " m_s: " << min_s << " d_e: " << day_e << " h_e: " << hour_e << " m_e: " << min_e << "\n";
     if (parsed == 8) {
         uint32_t start_epoch = convertToEpoch(yy, mo, day_s, hour_s, min_s);
         uint32_t end_epoch = convertToEpoch(yy, mo, day_e, hour_e, min_e);

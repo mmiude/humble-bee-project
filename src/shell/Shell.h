@@ -29,7 +29,6 @@ private:
     std::vector<scheduleEvents> s_events;
     std::map<std::string, std::function<void()>> commandMap;
 
-    static int promptInt(const std::string &prompt);
     static std::string promptString(const std::string &prompt);
     void processLine(const std::string &line);
     void setTime() const;

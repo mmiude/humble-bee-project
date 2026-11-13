@@ -7,10 +7,15 @@
 #include "ITransport.h"
 #include "WiFi.h"
 #include "SntpHelper.h"
+#include "JsonHandler.h"
 
-MQTTCloud::MQTTCloud(QueueHandle_t cloud_queue, const char *topic_, const char *ipaddress_, int port_) : cloud_q(cloud_queue), topic(topic_), ip_addr(ipaddress_), port(port_),
+MQTTCloud * MQTTCloud::instance = nullptr;
+
+MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const char *topic_, const char *ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), topic(topic_), ip_addr(ipaddress_), port(port_),
 client(MQTT::Client<IPStackPaho, Countdown>(IP_stack)) {
     connected = false;
+    instance = this;
+    receivedMsg = {};
     xTaskCreate(MQTTCloud::task_runner, "MQTT_CLOUD", 256 * 8, this, tskIDLE_PRIORITY + 2, &task_handle);
 }
 
@@ -29,7 +34,7 @@ void MQTTCloud::run() {
     }
 
     while (true) {
-        if (xQueueReceive(cloud_q, &data, pdMS_TO_TICKS(50)) == pdTRUE) {
+        if (xQueueReceive(cloud_q, &data, pdMS_TO_TICKS(1000)) == pdTRUE) {
             if (data.type == SystemEvent::SET_TIME) {
                 printf("synch pico's RTC clock\n");
                 SntpHelper::addServer("pool.ntp.org");
@@ -81,7 +86,7 @@ void MQTTCloud::publish(char *buf) {
     int rc = 0;
     if (!client.isConnected()) {
         printf("not connected\n");
-        //connect here again
+        connect();
     }
     MQTT::Message message{};
     message.retained = false;
@@ -102,7 +107,31 @@ void MQTTCloud::messageCallback(MQTT::MessageData &md) {
            message.qos, message.retained, message.dup, message.id);
     const auto msg = static_cast<char *>(message.payload);
     msg[message.payloadlen] = '\0';
-    printf("Message received: payload - %s\n", msg);
-
+    instance->handleIncomingMessage(msg);
 }
+
+void MQTTCloud::handleIncomingMessage(const char *msg) {
+
+    std::vector<scheduleEvents> events;
+    int id;
+    systemCommand data{};
+
+    if (JsonHandler::parseScheduleEvents(msg, events, id)) {
+        data.type = SystemEvent::UPDATE_SCHEDULE;
+        data.schedule.scheduleId = 0;
+        data.schedule.eventCount = events.size(); // this needs to be checked as well if the size is bigger then max batch size...
+
+        for (int i = 0; auto &e : events) {
+            if (events.size() < MAX_SCHEDULING_EVENTS_PER_BATCH) {
+                //printf("event: %lu - %lu\n", e.start, e.end);
+                data.schedule.events[i++] = e;
+            }
+        }
+        xQueueSendToBack(controller_q, &data, 0);
+    } else printf("failed to parse json\n");
+}
+
+
+
+
 
