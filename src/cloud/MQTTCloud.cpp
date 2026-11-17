@@ -11,8 +11,8 @@
 
 MQTTCloud * MQTTCloud::instance = nullptr;
 
-MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const char *topic_, const char *ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), topic(topic_), ip_addr(ipaddress_), port(port_),
-client(MQTT::Client<IPStackPaho, Countdown>(IP_stack)) {
+MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &topic_, const std::string &ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), topic(topic_), ip_addr(ipaddress_), port(port_),
+client(MQTT::Client<IPStackPaho, Countdown, 1024>(IP_stack)) {
     connected = false;
     instance = this;
     receivedMsg = {};
@@ -20,8 +20,8 @@ client(MQTT::Client<IPStackPaho, Countdown>(IP_stack)) {
 }
 
 void MQTTCloud::task_runner(void *params) {
-    auto instance = static_cast<MQTTCloud *>(params);
-    instance->run();
+    auto ins = static_cast<MQTTCloud *>(params);
+    ins->run();
 }
 
 void MQTTCloud::run() {
@@ -32,30 +32,34 @@ void MQTTCloud::run() {
         std::shared_ptr<ITransport> transport = std::make_shared<WiFi>(data.credentials.ssid, data.credentials.pwd);
         IP_stack.setTransport(transport);
     }
+    // connect network, sync pico clock and connect MQTT broker
+    if (int rc = IP_stack.connectNetwork(); rc == 0) {
+        printf("synch pico's RTC clock\n");
+        SntpHelper::addServer("pool.ntp.org");
+        SntpHelper::setTimezone(0, 0);
+        SntpHelper::startSntpSync();
+        printf("trying to connect MQTT broker\n");
+        connect();
+    }
 
     while (true) {
-        if (xQueueReceive(cloud_q, &data, pdMS_TO_TICKS(1000)) == pdTRUE) {
-            if (data.type == SystemEvent::SET_TIME) {
-                printf("synch pico's RTC clock\n");
-                SntpHelper::addServer("pool.ntp.org");
-                SntpHelper::setTimezone(2, 0);
-                SntpHelper::startSntpSync();
-                vTaskDelay(1000);
-                printf("trying to connect MQTT broker\n");
-                connect();
-            }
+        if (xQueueReceive(cloud_q, &data, pdMS_TO_TICKS(200)) == pdTRUE) {
+
             if (data.type == SystemEvent::GET_TIME) {
                 publish(data.buffer);
             }
         }
-        client.yield(50);
+        client.yield(2);
     }
 }
 
 void MQTTCloud::connect() {
+
+    connected = false;
+
     int rc = 0;
     if (!connected) {
-        rc = IP_stack.connect(ip_addr, port);
+        rc = IP_stack.connect(ip_addr.c_str(), port);
         connected = rc == 0;
     }
 
@@ -64,22 +68,21 @@ void MQTTCloud::connect() {
     printf("MQTT connecting\n");
 
     MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
-    data.MQTTVersion = 3;
+    data.MQTTVersion = 4;
     data.clientID.cstring = (char *) "miia123";
 
     rc = client.connect(data);
 
-    if (rc != 0) {
+    for (int i = 0; i < 3 && rc != 0; i++) {
         printf("rc from MQTT connect is %d\n", rc);
-        while (true) {
-            tight_loop_contents();
-        }
+        rc = client.connect(data);
     }
-    printf("MQTT connected\n");
-
-    rc = client.subscribe(topic, MQTT::QOS0, messageCallback);
-    if (rc != 0) printf("rc from MQTT subscribe is %d\n", rc);
-    printf("MQTT subscribed\n");
+    if (rc == 0) {
+        printf("MQTT connected\n");
+        rc = client.subscribe(topic.c_str(), MQTT::QOS0, messageCallback);
+        if (rc != 0) printf("rc from MQTT subscribe is %d\n", rc);
+        printf("MQTT subscribed to topic: %s\n", topic.c_str());
+    } else printf("failed to connect MQTT rc: %d\n", rc);
 }
 
 void MQTTCloud::publish(char *buf) {
@@ -95,7 +98,7 @@ void MQTTCloud::publish(char *buf) {
     message.payloadlen = strlen(buf);
     message.qos = MQTT::QOS0;
 
-    rc = client.publish(topic, message);
+    rc = client.publish(topic.c_str(), message);
     printf("publish rc = %d\n", rc);
 
 }
@@ -105,9 +108,8 @@ void MQTTCloud::messageCallback(MQTT::MessageData &md) {
 
     printf("Message arrived: qos %d, retained %d, dup %d, packet id %d\n",
            message.qos, message.retained, message.dup, message.id);
-    const auto msg = static_cast<char *>(message.payload);
-    msg[message.payloadlen] = '\0';
-    instance->handleIncomingMessage(msg);
+    std::string payloadMsg(static_cast<char*>(message.payload), message.payloadlen);
+    instance->handleIncomingMessage(payloadMsg.c_str());
 }
 
 void MQTTCloud::handleIncomingMessage(const char *msg) {
@@ -123,7 +125,7 @@ void MQTTCloud::handleIncomingMessage(const char *msg) {
 
         for (int i = 0; auto &e : events) {
             if (events.size() < MAX_SCHEDULING_EVENTS_PER_BATCH) {
-                //printf("event: %lu - %lu\n", e.start, e.end);
+                printf("event: %lu - %lu\n", e.start, e.end);
                 data.schedule.events[i++] = e;
             }
         }

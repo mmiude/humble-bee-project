@@ -8,10 +8,13 @@
 class ITransport {
 public:
     virtual ~ITransport() = default;
-    virtual int connect(const char *host, int port) = 0;
+    virtual int connectNetwork() = 0;
+    virtual int disconnectNetwork() = 0;
+    virtual int connectSocket(const char *host, int port) = 0;
+    virtual int disconnectSocket() = 0;
     virtual int read(unsigned char *buffer, int len, int timeout_ms) = 0;
     virtual int write(unsigned char *buffer, int len, int timeout_ms) = 0;
-    virtual int disconnect() = 0;
+
 };
 
 #endif //HUMBLE_BEE_PROJECT_ITRANSPORT_H

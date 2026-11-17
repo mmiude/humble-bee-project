@@ -14,7 +14,7 @@ void IPStackPaho::setTransport(std::shared_ptr<ITransport> transport) {
 }
 
 int IPStackPaho::connect(const char *host, int port) {
-    return transporter ? transporter->connect(host, port) : -1;
+    return transporter ? transporter->connectSocket(host, port) : -1;
 }
 
 int IPStackPaho::read(unsigned char *buffer, int len, int timeout_ms) {
@@ -26,5 +26,13 @@ int IPStackPaho::write(unsigned char *buffer, int len, int timeout_ms) {
 }
 
 int IPStackPaho::disconnect() {
-    return transporter ? transporter->disconnect() : -1;
+    return transporter ? transporter->disconnectSocket() : -1;
+}
+
+int IPStackPaho::connectNetwork() {
+    return transporter ? transporter->connectNetwork() : -1;
+}
+
+int IPStackPaho::disconnectNetwork() {
+    return transporter ? transporter->disconnectNetwork() : -1;
 }

@@ -59,7 +59,7 @@ bool JsonHandler::parseScheduleEvents(std::string_view json, std::vector<schedul
 
     for (int i = 0; i < array_t.size; i++) {
         const auto& value_t = tokens[index++];
-        //std::cout << "value_t: " << json.substr(value_t.start, value_t.end - value_t.start) << "size" << value_t.size <<  std::endl;
+        std::cout << "value_t: " << json.substr(value_t.start, value_t.end - value_t.start) << "size" << value_t.size <<  std::endl;
         auto start_value = json.substr(tokens[index].start, tokens[index].end - tokens[index].start);
         ++index;
         auto end_value = json.substr(tokens[index].start, tokens[index].end - tokens[index].start);

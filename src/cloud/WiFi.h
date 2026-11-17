@@ -16,12 +16,15 @@
 
 class WiFi : public ITransport {
 public:
-    WiFi(const char *ssid, const char *pw);
-    int connect(const char *hostname, int port) override;
+    WiFi(const std::string &ssid_, const std::string &pwd_);
+    int connectNetwork() override;
+    int disconnectNetwork() override;
+    int connectSocket(const char *hostname, int port) override;
+    int disconnectSocket() override;
     int connect(uint32_t hostname, int port);
     int read(unsigned char *buffer, int len, int timeout) override;
     int write(unsigned char *buffer, int len, int timeout) override;
-    int disconnect() override;
+
     // lwip callback functions
     static err_t tcp_client_sent(void *arg, struct tcp_pcb *tpcb, u16_t len);
     static err_t tcp_client_poll(void *arg, struct tcp_pcb *tpcb) ;
@@ -32,6 +35,8 @@ public:
     static const int BUF_SIZE{2048};
     static const int POLL_TIME_S{5};
 private:
+    std::string ssid;
+    std::string pwd;
     struct tcp_pcb *tcp_pcb;
     ip_addr_t remote_addr;
     uint8_t buffer[BUF_SIZE];

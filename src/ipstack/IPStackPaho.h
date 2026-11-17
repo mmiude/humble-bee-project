@@ -18,6 +18,8 @@ public:
     int read(unsigned char *buffer, int len, int timeout_ms);
     int write(unsigned char *buffer, int len, int timeout_ms);
     int disconnect();
+    int connectNetwork();
+    int disconnectNetwork();
 
 private:
     std::shared_ptr<ITransport> transporter;

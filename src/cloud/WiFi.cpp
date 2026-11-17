@@ -12,26 +12,44 @@
 #define DUMP_BYTES(A, B) {}
 
 
-WiFi::WiFi(const char *ssid, const char *pw) : tcp_pcb{nullptr}, dropped{0}, count{0}, wr{0}, rd{0}, connected{false} {
+WiFi::WiFi(const std::string &ssid_, const std::string &pwd_) : ssid(ssid_), pwd(pwd_), tcp_pcb{nullptr}, dropped{0}, count{0}, wr{0}, rd{0}, connected{false} {
     if (cyw43_arch_init()) {
         DEBUG_printf("failed to initialise\n");
         return;
     }
-    cyw43_arch_enable_sta_mode();
+}
 
+int WiFi::connectNetwork() {
+    cyw43_arch_enable_sta_mode();
     DEBUG_printf("Connecting to Wi-Fi...\n");
-    if (cyw43_arch_wifi_connect_timeout_ms(ssid, pw, CYW43_AUTH_WPA2_AES_PSK, 30000)) {
-        DEBUG_printf("Failed to connect.\n");
-    } else {
-        DEBUG_printf("Connected.\n");
+
+    int max_tries = 3;
+    int rc = 0;
+
+    for (int i = 0; i < max_tries; i++) {
+        rc = cyw43_arch_wifi_connect_timeout_ms(ssid.c_str(), pwd.c_str(), CYW43_AUTH_WPA2_AES_PSK, 30000);
+        if (rc == 0) {
+            DEBUG_printf("WiFi Connected.\n");
+            return rc;
+        }
+        DEBUG_printf("Failed to connect rc: %d\n", rc);
     }
+    DEBUG_printf("Failed to connect after three attempts rc: %d\n", rc);
+    cyw43_arch_disable_sta_mode();
+    return rc;
+}
+
+int WiFi::disconnectNetwork() {
+    const int rc = cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+    cyw43_arch_disable_sta_mode();
+    return rc;
 }
 
 int WiFi::connect(uint32_t hostname, int port) {
     return ERR_ARG;
 }
 
-int WiFi::connect(const char *hostname, int port) {
+int WiFi::connectSocket(const char *hostname, int port) {
     // check if the hostname requires DNS resolution
     if (!ip4addr_aton(hostname, &remote_addr)) {
         // dns not implemented yet
@@ -253,7 +271,7 @@ int WiFi::write(unsigned char *buffer, int len, int timeout) {
     return rv;
 }
 
-int WiFi::disconnect() {
+int WiFi::disconnectSocket() {
     cyw43_arch_lwip_begin();
 
     err_t err = ERR_OK;

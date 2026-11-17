@@ -64,6 +64,8 @@ void SystemController::checkNextSchedulingEvent() {
     //check current RTC time from pico -> compare to event vector to see what is next event to execute -> set timer accordingly
     uint32_t currentTime = PicoClock::getUtcEpoch();
 
+    std::cout << "current time: " << currentTime << "\n";
+
     if (const auto it = std::ranges::find_if(events, [currentTime] (const scheduleEvents &e) {return e.end > currentTime;}); it != events.end()) {
         std::cout << "current time: " << currentTime << " start: " << it->start << " end: " << it->end << "\n";
         if (currentTime >= it->start && currentTime < it->end ) {

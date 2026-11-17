@@ -132,6 +132,7 @@ void Shell::addSchedule() {
         cmd.schedule.events[index++] = e;
     }
     xQueueSendToBack(controller_queue, &cmd, 0);
+    s_events.clear();
 }
 
 void Shell::printHelp() {
@@ -144,8 +145,8 @@ void Shell::checkSchedulingLine(const std::string &line) {
     int parsed = sscanf(line.c_str(), "%d/%d/%d_%d:%d-%d_%d:%d", &yy, &mo, &day_s, &hour_s, &min_s, &day_e, &hour_e, &min_e);
 
     if (parsed == 8) {
-        uint32_t start_epoch = convertToEpoch(yy, mo, day_s, hour_s, min_s);
-        uint32_t end_epoch = convertToEpoch(yy, mo, day_e, hour_e, min_e);
+        uint32_t start_epoch = convertToEpoch(yy, mo, day_s, hour_s-2, min_s);
+        uint32_t end_epoch = convertToEpoch(yy, mo, day_e, hour_e-2, min_e);
 
         if (end_epoch <= start_epoch) std::cout << "\n[ERROR] End time must be after start time!\n";
         else {

@@ -9,6 +9,7 @@
 #include <vector>
 #include <iostream>
 
+// TODO: this inherits ITransport interface and implements functions accordingly
 class CellularModem {
 public:
     CellularModem(int uart_nr, int tx_pin, int rx_pin, int speed, int stop = 1, int tx_size = 256, int rx_size = 256);

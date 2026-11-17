@@ -7,6 +7,7 @@
 #include "Fmutex.h"
 #include "SystemTypes.h"
 
+// TODO: this is probably not needed anymore -> MQTTCloud is handling these
 CloudCommunication::CloudCommunication(QueueHandle_t cloud_queue) : cloud_q(cloud_queue) {
    IP_stack = nullptr;
    xTaskCreate(CloudCommunication::task_runner, "CLOUD_TASK", 256 * 4, this, tskIDLE_PRIORITY + 1, &task_handle);

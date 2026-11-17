@@ -106,7 +106,7 @@ int main()
     static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still*/
     static Shell shell(controller_queue, cloud_queue);
     //static CloudCommunication cloud(cloud_queue);
-    static MQTTCloud cloud(controller_queue, cloud_queue, "humblebee", "192.168.1.123", 1883);
+    static MQTTCloud cloud(controller_queue, cloud_queue, "humbleBee/schedule", "192.168.1.123", 1883);
 
     printf("\nBoot\n");
 
