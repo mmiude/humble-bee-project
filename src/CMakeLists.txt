@@ -2,22 +2,14 @@ file(GLOB MQTT_SOURCES "paho.mqtt.embedded-c/MQTTPacket/src/*.c")
 
 add_executable(${ProjectName}
         main.cpp
-#        critical_section.cpp
         Fmutex.cpp
         Fmutex.h
-        ipstack/IPStack.cpp
-        ipstack/IPStack.h
         ipstack/lwipopts.h
         ipstack/Countdown.cpp
         ipstack/Countdown.h
         ${MQTT_SOURCES}
-#       ipstack/tls_common.c
-#       ipstack/picow_tls_client.c
-#       ipstack/lwipopts_tls.h
-
         i2c/PicoI2C.cpp
         i2c/PicoI2C.h
-
         uart/PicoOsUart.cpp
         uart/PicoOsUart.h
         motor/StepperMotor.cpp
@@ -40,8 +32,6 @@ add_executable(${ProjectName}
         cloud/CellularModem.h
         utils/PicoClock.cpp
         utils/PicoClock.h
-        cloud/CloudCommunication.cpp
-        cloud/CloudCommunication.h
         utils/JsonHandler.cpp
         utils/JsonHandler.h
         libs/jsmn.h
@@ -62,7 +52,6 @@ add_executable(${ProjectName}
 
 target_include_directories(${ProjectName} PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
-        #modbus
         uart
         i2c
         GPIOPin
