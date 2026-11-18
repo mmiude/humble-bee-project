@@ -26,7 +26,6 @@ private:
     QueueHandle_t controller_queue;
     QueueHandle_t cloud_queue;
     TaskHandle_t task_handle;
-    std::vector<scheduleEvents> s_events;
     std::map<std::string, std::function<void()>> commandMap;
 
     static std::string promptString(const std::string &prompt);
@@ -36,7 +35,7 @@ private:
     void getCurrentPicoTime();
     void addSchedule();
     void printHelp();
-    void checkSchedulingLine(const std::string &line);
+    void checkSchedulingLine(const std::string &line, std::vector<scheduleEvents> &events);
     static uint32_t convertToEpoch(int year, int month, int day, int hour, int minute);
 };
 

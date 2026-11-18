@@ -25,6 +25,7 @@ Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_que
         {"ADD", std::bind(&Shell::addSchedule, this)},
         {"GET", std::bind(&Shell::getCurrentPicoTime, this)}
     };
+
 }
 
 void Shell::task_runner(void *params) {
@@ -115,43 +116,48 @@ void Shell::getCurrentPicoTime() {
 }
 
 void Shell::addSchedule() {
+    std::vector<scheduleEvents> added_events;
     std::string line{};
+
     std::cout << "\n --------- Add New Scheduling Entry ---------\n";
-    while (line != "q") {
+
+    while (true) {
         line.clear();
-        if (s_events.size() <  MAX_SCHEDULING_EVENTS_PER_BATCH) {
+        if (added_events.size() <  MAX_SCHEDULING_EVENTS_PER_BATCH) {
             line = promptString(R"(Enter start and end time ("year/month/day_hour:min-day_hour:min") or "q" to quit: )");
-            checkSchedulingLine(line);
+            if (line == "q") break;
+            checkSchedulingLine(line, added_events);
         } else {
             std::cout << "scheduling entries full. sending forward. " << "\n";
-            line = "q";
+            break;
         }
+        vTaskDelay(pdMS_TO_TICKS(200));
      }
-    systemCommand cmd = {.type = SystemEvent::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = s_events.size(), .events{}}};
-    for (auto index = 0; const auto &e : s_events) {
+
+    systemCommand cmd = {.type = SystemEvent::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = added_events.size(), .events{}}};
+    for (auto index = 0; const auto &e : added_events) {
         cmd.schedule.events[index++] = e;
     }
     xQueueSendToBack(controller_queue, &cmd, 0);
-    s_events.clear();
 }
 
 void Shell::printHelp() {
 
 }
 
-void Shell::checkSchedulingLine(const std::string &line) {
+void Shell::checkSchedulingLine(const std::string &line, std::vector<scheduleEvents> &events) {
 
     int yy{}, mo{}, day_s{}, hour_s{}, min_s{}, day_e{}, hour_e{}, min_e{};
     int parsed = sscanf(line.c_str(), "%d/%d/%d_%d:%d-%d_%d:%d", &yy, &mo, &day_s, &hour_s, &min_s, &day_e, &hour_e, &min_e);
 
     if (parsed == 8) {
-        uint32_t start_epoch = convertToEpoch(yy, mo, day_s, hour_s-2, min_s);
-        uint32_t end_epoch = convertToEpoch(yy, mo, day_e, hour_e-2, min_e);
+        uint32_t start_epoch = convertToEpoch(yy, mo, day_s, hour_s - 2, min_s);
+        uint32_t end_epoch = convertToEpoch(yy, mo, day_e, hour_e - 2, min_e);
 
         if (end_epoch <= start_epoch) std::cout << "\n[ERROR] End time must be after start time!\n";
         else {
             scheduleEvents event = {.start = start_epoch, .end = end_epoch};
-            s_events.push_back(event);
+            events.push_back(event);
         }
 
     } else std::cout << "[ERROR] while parsing line: " << line << "\n";
