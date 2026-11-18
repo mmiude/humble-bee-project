@@ -16,7 +16,7 @@
 
 class MQTTCloud {
 public:
-    MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &topic_, const std::string &ipaddress_, int port_);
+    MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &topic_sub, const std::string topic_pub, const std::string &ipaddress_, int port_);
     ~MQTTCloud() = default;
 private:
     static void task_runner(void *params);
@@ -28,7 +28,8 @@ private:
     QueueHandle_t controller_q;
 
     IPStackPaho IP_stack;
-    std::string topic;
+    std::string topic_s;
+    std::string topic_p;
     std::string ip_addr;
     //const char *topic;
     //const char *ip_addr;

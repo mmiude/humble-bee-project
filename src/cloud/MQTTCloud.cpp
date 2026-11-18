@@ -11,7 +11,7 @@
 
 MQTTCloud * MQTTCloud::instance = nullptr;
 
-MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &topic_, const std::string &ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), topic(topic_), ip_addr(ipaddress_), port(port_),
+MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &topic_sub, const std::string topic_pub, const std::string &ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), topic_s(topic_sub), topic_p(topic_pub), ip_addr(ipaddress_), port(port_),
 client(MQTT::Client<IPStackPaho, Countdown, 1024>(IP_stack)) {
     instance = this;
     receivedMsg = {};
@@ -27,6 +27,7 @@ void MQTTCloud::run() {
 
     cloudCommand data{};
     xQueueReceive(cloud_q, &data, portMAX_DELAY);
+    // first set the transport method: wifi / 4G module -> atm only wifi available
     if (data.type == SystemEvent::WIFI_CREDENTIALS) {
         std::shared_ptr<ITransport> transport = std::make_shared<WiFi>(data.credentials.ssid, data.credentials.pwd);
         IP_stack.setTransport(transport);
@@ -39,14 +40,16 @@ void MQTTCloud::run() {
         connect();
     }
 
-    while (true) {
-        if (xQueueReceive(cloud_q, &data, pdMS_TO_TICKS(200)) == pdTRUE) {
+    // once scheduling events have been read -> disconnect mqtt, socket and network connection
 
+    while (true) {
+        if (xQueueReceive(cloud_q, &data, pdMS_TO_TICKS(200)) == pdTRUE) { // we could block here with portMAX_DELAY until next wake up event is received
+            // once waken up -> send sensor data to cloud -> read scheduling events -> once confirmed -> back to sleep
             if (data.type == SystemEvent::GET_TIME) {
                 publish(data.buffer);
             }
         }
-        client.yield(2);
+        client.yield(2); // we call this inside a small loop and stop once scheduling events have been received
     }
 }
 
@@ -69,9 +72,9 @@ void MQTTCloud::connect() {
     }
     if (rc == 0) {
         printf("MQTT connected\n");
-        rc = client.subscribe(topic.c_str(), MQTT::QOS0, messageCallback);
+        rc = client.subscribe(topic_s.c_str(), MQTT::QOS0, messageCallback);
         if (rc != 0) printf("rc from MQTT subscribe is %d\n", rc);
-        printf("MQTT subscribed to topic: %s\n", topic.c_str());
+        printf("MQTT subscribed to topic: %s\n", topic_s.c_str());
     } else printf("failed to connect MQTT rc: %d\n", rc); //TODO: what to do if connection fails?
 }
 
@@ -88,7 +91,7 @@ void MQTTCloud::publish(char *buf) {
     message.payloadlen = strlen(buf);
     message.qos = MQTT::QOS0;
 
-    rc = client.publish(topic.c_str(), message);
+    rc = client.publish(topic_p.c_str(), message);
     printf("publish rc = %d\n", rc);
 }
 
@@ -98,10 +101,12 @@ void MQTTCloud::messageCallback(MQTT::MessageData &md) {
     printf("Message arrived: qos %d, retained %d, dup %d, packet id %d\n",
            message.qos, message.retained, message.dup, message.id);
 
+    // TODO: check which topic the message is coming from if we need to receive other then scheduling events as well
     std::string payloadMsg(static_cast<char*>(message.payload), message.payloadlen);
     instance->handleIncomingMessage(payloadMsg.c_str());
 }
 
+// TODO: if messages come from different topics -> implement dedicated incoming message handlers
 void MQTTCloud::handleIncomingMessage(const char *msg) {
 
     std::vector<scheduleEvents> events;
