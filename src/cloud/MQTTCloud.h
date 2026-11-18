@@ -34,13 +34,13 @@ private:
     //const char *ip_addr;
     int port;
     MQTT::Client<IPStackPaho, Countdown, 1024> client;
-    bool connected;
     std::string receivedMsg;
 
     void connect();
     void publish(char *buf);
     static void messageCallback(MQTT::MessageData &md);
     void handleIncomingMessage(const char *msg);
+    void syncPicoClock();
 
 };
 

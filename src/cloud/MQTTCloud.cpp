@@ -13,7 +13,6 @@ MQTTCloud * MQTTCloud::instance = nullptr;
 
 MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &topic_, const std::string &ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), topic(topic_), ip_addr(ipaddress_), port(port_),
 client(MQTT::Client<IPStackPaho, Countdown, 1024>(IP_stack)) {
-    connected = false;
     instance = this;
     receivedMsg = {};
     xTaskCreate(MQTTCloud::task_runner, "MQTT_CLOUD", 256 * 8, this, tskIDLE_PRIORITY + 2, &task_handle);
@@ -35,9 +34,7 @@ void MQTTCloud::run() {
     // connect network, sync pico clock and connect MQTT broker
     if (int rc = IP_stack.connectNetwork(); rc == 0) {
         printf("synch pico's RTC clock\n");
-        SntpHelper::addServer("pool.ntp.org");
-        SntpHelper::setTimezone(0, 0);
-        SntpHelper::startSntpSync();
+        syncPicoClock();
         printf("trying to connect MQTT broker\n");
         connect();
     }
@@ -55,15 +52,8 @@ void MQTTCloud::run() {
 
 void MQTTCloud::connect() {
 
-    connected = false;
-
-    int rc = 0;
-    if (!connected) {
-        rc = IP_stack.connect(ip_addr.c_str(), port);
-        connected = rc == 0;
-    }
-
-    if (rc != 1) printf("rc from TCP connect is %d\n", rc);
+    int rc = IP_stack.connect(ip_addr.c_str(), port);
+    if (rc != 0) printf("rc from TCP connect is %d\n", rc);
 
     printf("MQTT connecting\n");
 
@@ -82,7 +72,7 @@ void MQTTCloud::connect() {
         rc = client.subscribe(topic.c_str(), MQTT::QOS0, messageCallback);
         if (rc != 0) printf("rc from MQTT subscribe is %d\n", rc);
         printf("MQTT subscribed to topic: %s\n", topic.c_str());
-    } else printf("failed to connect MQTT rc: %d\n", rc);
+    } else printf("failed to connect MQTT rc: %d\n", rc); //TODO: what to do if connection fails?
 }
 
 void MQTTCloud::publish(char *buf) {
@@ -100,7 +90,6 @@ void MQTTCloud::publish(char *buf) {
 
     rc = client.publish(topic.c_str(), message);
     printf("publish rc = %d\n", rc);
-
 }
 
 void MQTTCloud::messageCallback(MQTT::MessageData &md) {
@@ -108,6 +97,7 @@ void MQTTCloud::messageCallback(MQTT::MessageData &md) {
 
     printf("Message arrived: qos %d, retained %d, dup %d, packet id %d\n",
            message.qos, message.retained, message.dup, message.id);
+
     std::string payloadMsg(static_cast<char*>(message.payload), message.payloadlen);
     instance->handleIncomingMessage(payloadMsg.c_str());
 }
@@ -118,22 +108,24 @@ void MQTTCloud::handleIncomingMessage(const char *msg) {
     int id;
     systemCommand data{};
 
-    if (JsonHandler::parseScheduleEvents(msg, events, id)) {
+    if (JsonHandler::parseScheduleEvents(msg, events, id)) { // do we need any id here even?
         data.type = SystemEvent::UPDATE_SCHEDULE;
-        data.schedule.scheduleId = 0;
-        data.schedule.eventCount = events.size(); // this needs to be checked as well if the size is bigger then max batch size...
+        data.schedule.scheduleId = 0; // just a placeholder for now. lets see if we need server to send any id with scheduling events
+        data.schedule.eventCount = std::min(static_cast<int>(events.size()), MAX_SCHEDULING_EVENTS_PER_BATCH); // this needs to be checked as well if the size is bigger then max batch size...
 
         for (int i = 0; auto &e : events) {
-            if (events.size() < MAX_SCHEDULING_EVENTS_PER_BATCH) {
-                printf("event: %lu - %lu\n", e.start, e.end);
-                data.schedule.events[i++] = e;
-            }
+            printf("event: %lu - %lu\n", e.start, e.end);
+            data.schedule.events[i++] = e;
         }
         xQueueSendToBack(controller_q, &data, 0);
     } else printf("failed to parse json\n");
 }
 
-
+void MQTTCloud::syncPicoClock() {
+    SntpHelper::addServer("pool.ntp.org");
+    SntpHelper::setTimezone(0, 0);
+    SntpHelper::startSntpSync();
+}
 
 
 
