@@ -65,9 +65,11 @@ PicoOsUart::PicoOsUart(int uart_nr, int tx_pin, int rx_pin, int speed, int stop,
 int PicoOsUart::read(uint8_t *buffer, int size, TickType_t timeout) {
     std::lock_guard<Fmutex> exclusive(access);
     int count = 0;
-    while(count < size && xQueueReceive(rx, buffer, timeout) == pdTRUE) {
+    TickType_t current_timeout = timeout;
+    while(count < size && xQueueReceive(rx, buffer, current_timeout) == pdTRUE) {
         ++buffer;
         ++count;
+        current_timeout = pdMS_TO_TICKS(30);
     }
     return count;
 }

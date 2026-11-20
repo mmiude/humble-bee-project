@@ -55,29 +55,6 @@ void sensor_dummy(void *params) {
     }
 }
 
-void modem_dummy(void *params) {
-
-    vTaskDelay(3000);
-
-    CellularModem modem(1, 4, 5, 115200);
-
-    vTaskDelay(2000);
-
-    while (true) {
-        modem.sendAtCommand("AT");
-        vTaskDelay(2000);
-        modem.sendAtCommand("AT+CPIN?");
-        vTaskDelay(2000);
-        modem.sendAtCommand("ATI");
-        vTaskDelay(2000);
-        modem.sendAtCommand("AT+CGSN");
-        vTaskDelay(2000);
-        modem.sendAtCommand("AT+CGMI");
-        vTaskDelay(20000);
-    }
-}
-
-
 int main()
 {
     stdio_init_all();
@@ -104,13 +81,11 @@ int main()
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
     static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still*/
     static Shell shell(controller_queue, cloud_queue);
-    static MQTTCloud cloud(controller_queue, cloud_queue, "humbleBee/schedule", "humbleBee/time", "192.168.1.123", 1883);
+    static MQTTCloud cloud(controller_queue, cloud_queue, "humbleBee/schedule", "humbleBee/time", "172.20.10.2", 1883);
 
     printf("\nBoot\n");
 
     //xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
-    //xTaskCreate(modem_dummy, "DUMMY_MODEM", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
-
     vTaskStartScheduler();
 
     while(true){};
