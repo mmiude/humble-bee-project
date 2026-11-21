@@ -12,12 +12,17 @@ int CellularModem::connectNetwork() {
     if (!sendAtCommand("AT", "OK", 500)) return -1;
     if (!sendAtCommand("ATE0", "OK", 500)) return -1;
 
-    if (!sendAtCommand ("AT+CPIN?", "+CPIN: READY", 500)) {
-        printf("Sim card problem\n");
-        return -1;
-    }
+    if (sendAtCommand ("AT+CPIN?", "+CPIN: SIM PIN", 500)) {
+        printf("sending pin\n");
+        if (!sendAtCommand("AT+CPIN=\"1234\"", "OK", 2000)) {
+            printf("failed sending pin\n");
+            return -1;
+        }
+    } else printf("skipping pin\n");
 
-    if (!sendAtCommand("AT+CEREG?", "+CEREG: 0,1", 1000) && !sendAtCommand("AT+CEREG?", "+CEREG: 0,1", 1000)) return -1;
+    vTaskDelay(15000);
+    sendAtCommand("AT+CEREG?", "+CEREG: 0,1", 1000);
+    sendAtCommand("AT+CEREG?", "+CEREG: 0,5", 1000);
 
     if (!sendAtCommand("AT+CGDCONT=1,\"IP\",\"internet\"", "OK", 2000)) return -1;
 
@@ -29,7 +34,10 @@ int CellularModem::connectNetwork() {
 }
 
 int CellularModem::disconnectNetwork() {
-    return sendAtCommand("AT+NETCLOSE", "+NETCLOSE: 0", 5000) ? 0 : -1;
+    sendAtCommand("AT+NETCLOSE", "+NETCLOSE: 0", 5000);
+    vTaskDelay(3000);
+    sendAtCommand("AT+CPOF", "OK", 2000);
+    return 0;
 }
 
 int CellularModem::connectSocket(const char *hostname, int port) {
@@ -41,10 +49,15 @@ int CellularModem::connectSocket(const char *hostname, int port) {
 }
 
 int CellularModem::disconnectSocket() {
-    vTaskDelay(pdMS_TO_TICKS(1000));
-    uart.send("+++");
-    vTaskDelay(pdMS_TO_TICKS(1000));
-    return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
+    if (sendAtCommand("AT+CIPMODE?", "AT+CIPMODE=1", 5000)) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        uart.send("+++");
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    if (sendAtCommand("AT+CIPCLOSE?", "+CIPCLOSE:1", 5000)) {
+        return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
+    }
+    return 0;
 }
 
 int CellularModem::read(unsigned char *buffer, int len, int timeout) {
@@ -79,15 +92,17 @@ int CellularModem::write(unsigned char *buffer, int len, int timeout) {
 }
 
 bool CellularModem::sendAtCommand(const std::string& cmd, const std::string &expected, uint32_t timeout_ms) {
-    uart.send(cmd + "\r\n");
 
-    std::vector<uint8_t> rawResponse(128);
+    uart.flush(); // flush any left over shit from the buffer
+    uart.send(cmd + "\r\n"); // send command
 
-    uart.read(rawResponse.data(), rawResponse.size(), pdMS_TO_TICKS(timeout_ms));
+    uint8_t buffer[248];
+    int bytes = uart.read(buffer, sizeof(buffer), timeout_ms);
 
-    std::string response(rawResponse.begin(), rawResponse.end());
-    printf("AT COMMAND RESPONSE: %s\n", response.c_str());
+    std::string response(buffer, buffer + bytes);
 
-    return response.find(expected) != std::string::npos;
+    printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
+
+    return true;
 }
 

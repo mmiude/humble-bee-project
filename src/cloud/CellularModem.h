@@ -9,6 +9,7 @@
 #include <vector>
 #include <iostream>
 #include "ITransport.h"
+#include "GPIOPin.h"
 
 // TODO: this inherits ITransport interface and implements functions accordingly
 class CellularModem : public ITransport {
