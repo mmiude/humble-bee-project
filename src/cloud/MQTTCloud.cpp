@@ -6,6 +6,7 @@
 #include "SystemTypes.h"
 #include "ITransport.h"
 #include "WiFi.h"
+#include "CellularModem.h"
 #include "SntpHelper.h"
 #include "JsonHandler.h"
 
@@ -32,10 +33,15 @@ void MQTTCloud::run() {
         std::shared_ptr<ITransport> transport = std::make_shared<WiFi>(data.credentials.ssid, data.credentials.pwd);
         IP_stack.setTransport(transport);
     }
+
+    if (data.type == SystemEvent::CELLULAR_MODULE) {
+        std::shared_ptr<ITransport> transport = std::make_shared<CellularModem>(1, 4, 5, 115200);
+        IP_stack.setTransport(transport);
+    }
     // connect network, sync pico clock and connect MQTT broker
     if (int rc = IP_stack.connectNetwork(); rc == 0) {
         printf("synch pico's RTC clock\n");
-        syncPicoClock();
+        //syncPicoClock();
         printf("trying to connect MQTT broker\n");
         connect();
     }

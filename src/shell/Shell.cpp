@@ -87,7 +87,7 @@ void Shell::processLine(const std::string &line) {
 
 void Shell::setTime() const {
     cloudCommand data{};
-    data.type = SystemEvent::SET_TIME;
+    data.type = SystemEvent::CELLULAR_MODULE;
     xQueueSendToBack(cloud_queue, &data, 0);
 }
 

@@ -17,6 +17,7 @@ enum class SystemEvent {
     COLLECTION_OFF, // if we need to do this manually?
 
     WIFI_CREDENTIALS,
+    CELLULAR_MODULE,
     SENSOR_DATA,
     SET_TIME,
     GET_TIME,

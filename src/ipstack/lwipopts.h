@@ -118,6 +118,8 @@ void sntpSetTime(uint32_t sec);
 #define SNTP_SET_SYSTEM_TIME(sec) sntpSetTime(sec)
 #define MEMP_NUM_SYS_TIMEOUT        (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 1)
 
+
+
 #include "lwipopts_tls.h"
 
 #endif /* __LWIPOPTS_H__ */

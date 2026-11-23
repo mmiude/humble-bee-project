@@ -100,11 +100,11 @@ int main()
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
     static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still*/
     static Shell shell(controller_queue, cloud_queue);
-    static MQTTCloud cloud(controller_queue, cloud_queue, "humbleBee/schedule", "humbleBee/time", "172.20.10.2", 1883);
+    static MQTTCloud cloud(controller_queue, cloud_queue, "humbleBee/schedule", "humbleBee/time", "broker.hivemq.com", 1883);
 
     printf("\nBoot\n");
 
-    xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256 * 2, NULL, tskIDLE_PRIORITY + 1, NULL);
+    //xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256 * 2, NULL, tskIDLE_PRIORITY + 1, NULL);
     vTaskStartScheduler();
 
     while(true){};
