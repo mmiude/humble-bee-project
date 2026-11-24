@@ -18,6 +18,7 @@ enum class SystemEvent {
 
     WIFI_CREDENTIALS,
     CELLULAR_MODULE,
+    DISCONNECT,
     SENSOR_DATA,
     SET_TIME,
     GET_TIME,

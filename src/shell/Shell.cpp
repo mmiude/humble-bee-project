@@ -142,7 +142,9 @@ void Shell::addSchedule() {
 }
 
 void Shell::printHelp() {
-
+    cloudCommand data{};
+    data.type = SystemEvent::DISCONNECT;
+    xQueueSendToBack(cloud_queue, &data, 0);
 }
 
 void Shell::checkSchedulingLine(const std::string &line, std::vector<scheduleEvents> &events) {

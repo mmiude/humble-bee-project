@@ -30,29 +30,25 @@ int CellularModem::connectNetwork() {
 
 int CellularModem::disconnectNetwork() {
     sendAtCommand("AT+NETCLOSE", "+NETCLOSE: 0", 5000);
-    vTaskDelay(3000);
-    sendAtCommand("AT+CPOF", "OK", 2000);
-    return 0;
+    vTaskDelay(500); // is this needed?
+    return sendAtCommand("AT+CPOF", "OK", 2000) ? 0 : -1;
 }
 
 int CellularModem::connectSocket(const char *hostname, int port) {
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "AT+CIPOPEN=0,\"TCP\",\"%s\",%d", hostname, port); // open tcp socket
-
-    //return sendAtCommand(cmd, "+CIPOPEN: 0,0", 15000) ? 0 : -1;
     return sendAtCommand(cmd, "CONNECT", 15000) ? 0 : -1;
 }
 
 int CellularModem::disconnectSocket() {
-    if (sendAtCommand("AT+CIPMODE?", "AT+CIPMODE=1", 5000)) { // check transparent mode is on
-        vTaskDelay(pdMS_TO_TICKS(1000));
-        uart.send("+++"); // sequence needed to end transparent mode
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-    if (sendAtCommand("AT+CIPCLOSE?", "+CIPCLOSE:1", 5000)) { // check if tcp socekt is open
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    uart.send("+++"); // sequence needed to end transparent mode
+    vTaskDelay(pdMS_TO_TICKS(1000));
+
+    /*if (sendAtCommand("AT+CIPCLOSE?", "+CIPCLOSE:1", 5000)) { // check if tcp socekt is open
         return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
-    }
-    return 0;
+    }*/
+    return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
 }
 
 int CellularModem::read(unsigned char *buffer, int len, int timeout) {

@@ -54,6 +54,12 @@ void MQTTCloud::run() {
             if (data.type == SystemEvent::GET_TIME) {
                 publish(data.buffer);
             }
+            if (data.type == SystemEvent::DISCONNECT) {
+                if (int rc = IP_stack.disconnect(); rc == 0) {
+                    if (rc = IP_stack.disconnectNetwork(); rc == 0) printf("successfully disconnected tcp socket and network.\n");
+                }
+                else printf("error while disconnecting :(\n");
+            }
         }
         client.yield(2); // we call this inside a small loop and stop once scheduling events have been received
     }
