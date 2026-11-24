@@ -295,9 +295,11 @@ int WiFi::disconnectSocket() {
 }
 
 int WiFi::syncTime() {
+    cyw43_arch_lwip_begin();
     SntpHelper::addServer("pool.ntp.org");
     SntpHelper::setTimezone(0, 0);
     SntpHelper::startSntpSync();
+    cyw43_arch_lwip_end();
     return 0;
 }
 

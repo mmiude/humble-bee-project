@@ -29,7 +29,7 @@ void MQTTCloud::run() {
     cloudCommand data{};
     xQueueReceive(cloud_q, &data, portMAX_DELAY);
     // first set the transport method: wifi / 4G module -> atm only wifi available
-    if (data.type == SystemEvent::WIFI_CREDENTIALS) {
+    if (data.type == SystemEvent::WIFI_CREDENTIALS) { // Wi-Fi does not work if domain name is passed instead of ip address atm
         std::shared_ptr<ITransport> transport = std::make_shared<WiFi>(data.credentials.ssid, data.credentials.pwd);
         IP_stack.setTransport(transport);
     }

@@ -36,7 +36,7 @@ int CellularModem::disconnectNetwork() {
 
 int CellularModem::connectSocket(const char *hostname, int port) {
     char cmd[128];
-    snprintf(cmd, sizeof(cmd), "AT+CIPOPEN=0,\"TCP\",\"%s\",%d", hostname, port); // open tcp socket
+    snprintf(cmd, sizeof(cmd), R"(AT+CIPOPEN=0,"TCP","%s",%d)", hostname, port); // open tcp socket
     return sendAtCommand(cmd, "CONNECT", 15000) ? 0 : -1;
 }
 
@@ -45,9 +45,6 @@ int CellularModem::disconnectSocket() {
     uart.send("+++"); // sequence needed to end transparent mode
     vTaskDelay(pdMS_TO_TICKS(1000));
 
-    /*if (sendAtCommand("AT+CIPCLOSE?", "+CIPCLOSE:1", 5000)) { // check if tcp socekt is open
-        return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
-    }*/
     return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
 }
 
