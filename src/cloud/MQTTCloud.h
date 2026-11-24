@@ -41,7 +41,6 @@ private:
     void publish(char *buf);
     static void messageCallback(MQTT::MessageData &md);
     void handleIncomingMessage(const char *msg);
-    void syncPicoClock();
 
 };
 

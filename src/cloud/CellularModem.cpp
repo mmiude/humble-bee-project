@@ -20,6 +20,8 @@ int CellularModem::connectNetwork() {
         }
     } else printf("skipping pin\n");
 
+    sendAtCommand("AT+CTZU=1", "OK", 9000); // enable automatic time and time zone update via NITZ -> this is needed that AT+CCLK returns current time
+
     vTaskDelay(15000);
     sendAtCommand("AT+CEREG?", "+CEREG: 0,1", 1000);
     sendAtCommand("AT+CEREG?", "+CEREG: 0,5", 1000);
@@ -28,7 +30,7 @@ int CellularModem::connectNetwork() {
 
     //if (!sendAtCommand("AT+CIPRXGET=1", "OK", 2000)) return -1;
 
-    if (!sendAtCommand("AT+CIPMODE=1", "OK", 1000)) return -1;  // should we use transparent mode? -> let's try...
+    if (!sendAtCommand("AT+CIPMODE=1", "OK", 1000)) return -1;  // should we use transparent mode? -> let's try... -> paho works with this but sntp does not....
 
     return sendAtCommand("AT+NETOPEN", "+NETOPEN: 0", 10000) ? 0 : -1;
 }
@@ -104,5 +106,27 @@ bool CellularModem::sendAtCommand(const std::string& cmd, const std::string &exp
     printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
 
     return true;
+}
+
+int CellularModem::syncTime() {
+
+    uart.flush();
+    uart.send("AT+CCLK?\r\n");
+    uint8_t buffer[248];
+
+    int bytes = uart.read(buffer, sizeof(buffer), 9000);
+    std::string response(buffer, buffer + bytes);
+    printf("Response: %s for time\n", response.c_str());
+    std::string expected = "+CCLK: ";
+
+    if (response.find("OK")) {
+        auto pos = response.find(expected);
+        auto start_pos = pos + expected.size();
+        if (response.at(start_pos) == '"') ++start_pos;
+        auto end_pos = response.find_last_of('"');
+        PicoClock::init();
+        return PicoClock::setUtcString(response.substr(start_pos, (end_pos - start_pos)));
+    }
+    return 0;
 }
 

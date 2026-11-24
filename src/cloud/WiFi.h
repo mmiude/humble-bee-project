@@ -24,6 +24,7 @@ public:
     int connect(uint32_t hostname, int port);
     int read(unsigned char *buffer, int len, int timeout) override;
     int write(unsigned char *buffer, int len, int timeout) override;
+    int syncTime() override;
 
     // lwip callback functions
     static err_t tcp_client_sent(void *arg, struct tcp_pcb *tpcb, u16_t len);

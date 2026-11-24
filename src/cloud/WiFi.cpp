@@ -4,6 +4,7 @@
 #include <cstring>
 #include "pico/time.h"
 #include "WiFi.h"
+#include "SntpHelper.h"
 
 
 // To remove Pico example debugging functions during refactoring
@@ -293,4 +294,10 @@ int WiFi::disconnectSocket() {
     return err;
 }
 
+int WiFi::syncTime() {
+    SntpHelper::addServer("pool.ntp.org");
+    SntpHelper::setTimezone(0, 0);
+    SntpHelper::startSntpSync();
+    return 0;
+}
 

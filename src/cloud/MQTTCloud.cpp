@@ -41,7 +41,7 @@ void MQTTCloud::run() {
     // connect network, sync pico clock and connect MQTT broker
     if (int rc = IP_stack.connectNetwork(); rc == 0) {
         printf("synch pico's RTC clock\n");
-        //syncPicoClock();
+        IP_stack.syncTime();
         printf("trying to connect MQTT broker\n");
         connect();
     }
@@ -128,14 +128,9 @@ void MQTTCloud::handleIncomingMessage(const char *msg) {
             printf("event: %lu - %lu\n", e.start, e.end);
             data.schedule.events[i++] = e;
         }
+        printf("sending to cloud\n");
         xQueueSendToBack(controller_q, &data, 0);
     } else printf("failed to parse json\n");
-}
-
-void MQTTCloud::syncPicoClock() {
-    SntpHelper::addServer("pool.ntp.org");
-    SntpHelper::setTimezone(0, 0);
-    SntpHelper::startSntpSync();
 }
 
 

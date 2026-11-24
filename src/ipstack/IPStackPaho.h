@@ -20,6 +20,7 @@ public:
     int disconnect();
     int connectNetwork();
     int disconnectNetwork();
+    int syncTime();
 
 private:
     std::shared_ptr<ITransport> transporter;

@@ -10,8 +10,8 @@
 #include <iostream>
 #include "ITransport.h"
 #include "GPIOPin.h"
+#include "PicoClock.h"
 
-// TODO: this inherits ITransport interface and implements functions accordingly
 class CellularModem : public ITransport {
 public:
     CellularModem(int uart_nr, int tx_pin, int rx_pin, int speed, int stop = 1, int tx_size = 256, int rx_size = 256);
@@ -22,6 +22,7 @@ public:
     int disconnectSocket() override;
     int read(unsigned char *buffer, int len, int timeout) override;
     int write(unsigned char *buffer, int len, int timeout) override;
+    int syncTime() override;
 
 private:
     PicoOsUart uart;

@@ -36,3 +36,7 @@ int IPStackPaho::connectNetwork() {
 int IPStackPaho::disconnectNetwork() {
     return transporter ? transporter->disconnectNetwork() : -1;
 }
+
+int IPStackPaho::syncTime() {
+    return transporter ? transporter->syncTime() : -1;
+}

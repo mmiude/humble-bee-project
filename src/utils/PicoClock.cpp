@@ -32,6 +32,32 @@ bool PicoClock::setUtcEpoch(uint32_t epoch_s) {
     return rtc_set_datetime(&dt);
 }
 
+bool PicoClock::setUtcString(const std::string &modemTimeStr) {
+    printf("utc string: %s\n", modemTimeStr.c_str());
+
+    int year; int month; int day; int hour; int min; int sec; int tz;
+
+    int parsed = sscanf(modemTimeStr.c_str(), "%d/%d/%d,%d:%d:%d%d", &year, &month, &day, &hour, &min, &sec, &tz);
+    if (parsed < 6) {
+        printf("failed to parse time string. got %d values\n", parsed);
+        return false;
+    }
+
+    std::tm t = {};
+    t.tm_year = year + 100;
+    t.tm_mon = month - 1;
+    t.tm_mday = day;
+    t.tm_hour = hour;
+    t.tm_min = min;
+    t.tm_sec = sec;
+
+    auto epoch = std::mktime(&t);
+
+    epoch -= 900 * tz;
+
+    return setUtcEpoch(static_cast<uint32_t>(epoch));
+}
+
 uint32_t PicoClock::getUtcEpoch() {
     datetime_t dt;
 
