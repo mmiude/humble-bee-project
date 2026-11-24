@@ -32,7 +32,7 @@ bool PicoClock::setUtcEpoch(uint32_t epoch_s) {
     return rtc_set_datetime(&dt);
 }
 
-bool PicoClock::setUtcString(const std::string &modemTimeStr) {
+bool PicoClock::setUtcInts(const std::string &modemTimeStr) {
     printf("utc string: %s\n", modemTimeStr.c_str());
 
     int year; int month; int day; int hour; int min; int sec; int tz;

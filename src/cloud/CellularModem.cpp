@@ -3,6 +3,7 @@
 //
 
 #include "CellularModem.h"
+#include <cstring>
 
 CellularModem::CellularModem(int uart_nr, int tx_pin, int rx_pin, int speed, int stop, int tx_size, int rx_size) : uart(uart_nr, tx_pin, rx_pin, speed, stop, tx_size, rx_size) {
 
@@ -12,27 +13,19 @@ int CellularModem::connectNetwork() {
     if (!sendAtCommand("AT", "OK", 500)) return -1;
     if (!sendAtCommand("ATE0", "OK", 500)) return -1;
 
-    if (sendAtCommand ("AT+CPIN?", "+CPIN: SIM PIN", 500)) {
-        printf("sending pin\n");
-        if (!sendAtCommand("AT+CPIN=\"1234\"", "OK", 2000)) {
-            printf("failed sending pin\n");
-            return -1;
-        }
-    } else printf("skipping pin\n");
+    if (sendAtCommand ("AT+CPIN?", "+CPIN: SIM PIN", 500)) { // check if sim card needs pin code
+        if (!sendAtCommand("AT+CPIN=\"1234\"", "OK", 2000)) return -1;
+    } else printf("No pin code needed.\n");
 
-    sendAtCommand("AT+CTZU=1", "OK", 9000); // enable automatic time and time zone update via NITZ -> this is needed that AT+CCLK returns current time
+    if (!sendAtCommand("AT+CTZU=1", "OK", 9000)) return -1; // enable automatic time and time zone update via NITZ -> this is needed that AT+CCLK returns current time
 
-    vTaskDelay(15000);
-    sendAtCommand("AT+CEREG?", "+CEREG: 0,1", 1000);
-    sendAtCommand("AT+CEREG?", "+CEREG: 0,5", 1000);
+    if (!checkNetworkRegistration()) return -1;
 
-    if (!sendAtCommand("AT+CGDCONT=1,\"IP\",\"internet\"", "OK", 2000)) return -1;
+    if (!sendAtCommand(R"(AT+CGDCONT=1,"IP","internet")", "OK", 2000)) return -1; // set access point name and packet data protocol
 
-    //if (!sendAtCommand("AT+CIPRXGET=1", "OK", 2000)) return -1;
+    if (!sendAtCommand("AT+CIPMODE=1", "OK", 1000)) return -1; // enable transparent TCP mode -> paho can read/write raw MQTT bytes over UART to broker
 
-    if (!sendAtCommand("AT+CIPMODE=1", "OK", 1000)) return -1;  // should we use transparent mode? -> let's try... -> paho works with this but sntp does not....
-
-    return sendAtCommand("AT+NETOPEN", "+NETOPEN: 0", 10000) ? 0 : -1;
+    return sendAtCommand("AT+NETOPEN", "+NETOPEN: 0", 10000) ? 0 : -1; // open network (plain text no tls yet)
 }
 
 int CellularModem::disconnectNetwork() {
@@ -44,19 +37,19 @@ int CellularModem::disconnectNetwork() {
 
 int CellularModem::connectSocket(const char *hostname, int port) {
     char cmd[128];
-    snprintf(cmd, sizeof(cmd), "AT+CIPOPEN=0,\"TCP\",\"%s\",%d", hostname, port);
+    snprintf(cmd, sizeof(cmd), "AT+CIPOPEN=0,\"TCP\",\"%s\",%d", hostname, port); // open tcp socket
 
     //return sendAtCommand(cmd, "+CIPOPEN: 0,0", 15000) ? 0 : -1;
     return sendAtCommand(cmd, "CONNECT", 15000) ? 0 : -1;
 }
 
 int CellularModem::disconnectSocket() {
-    if (sendAtCommand("AT+CIPMODE?", "AT+CIPMODE=1", 5000)) {
+    if (sendAtCommand("AT+CIPMODE?", "AT+CIPMODE=1", 5000)) { // check transparent mode is on
         vTaskDelay(pdMS_TO_TICKS(1000));
-        uart.send("+++");
+        uart.send("+++"); // sequence needed to end transparent mode
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
-    if (sendAtCommand("AT+CIPCLOSE?", "+CIPCLOSE:1", 5000)) {
+    if (sendAtCommand("AT+CIPCLOSE?", "+CIPCLOSE:1", 5000)) { // check if tcp socekt is open
         return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
     }
     return 0;
@@ -95,17 +88,42 @@ int CellularModem::write(unsigned char *buffer, int len, int timeout) {
 
 bool CellularModem::sendAtCommand(const std::string& cmd, const std::string &expected, uint32_t timeout_ms) {
 
+    //printf("sending at command\n");
     uart.flush(); // flush any left over shit from the buffer
     uart.send(cmd + "\r\n"); // send command
 
     uint8_t buffer[248];
-    int bytes = uart.read(buffer, sizeof(buffer), timeout_ms);
+    int bytes = uart.read(buffer, sizeof(buffer) - 1, timeout_ms);
 
-    std::string response(buffer, buffer + bytes);
+    if (bytes > 0) {
+        std::string response(buffer, buffer + bytes);
+        printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
+        if (response.find(expected) != std::string::npos) return true;
+    }
+    return false;
+}
 
-    printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
+bool CellularModem::checkNetworkRegistration() {
+    uint8_t buffer[248];
+    int n = 0; int stat = 0;
 
-    return true;
+    for (int i = 0; i < 10; i++) { // wait until cellular module has successfully registered on network poll every one second.
+        uart.flush();
+        uart.send("AT+CEREG?\r\n");
+
+        if (int bytes = uart.read(buffer, sizeof(buffer) -1, 1000); bytes > 0) {
+            std::string response(buffer, buffer + bytes);
+            if (response.find("OK") != std::string::npos) {
+                //printf("reg response: %s\n", response.c_str());
+                if (auto sub_str = strstr(response.c_str(), "+CEREG:"); sub_str != nullptr) {
+                    if (sscanf(sub_str, "+CEREG: %d,%d", &n, &stat) == 2);
+                    if (stat == 1 || stat == 6) return true;
+                }
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    return false;
 }
 
 int CellularModem::syncTime() {
@@ -114,19 +132,20 @@ int CellularModem::syncTime() {
     uart.send("AT+CCLK?\r\n");
     uint8_t buffer[248];
 
-    int bytes = uart.read(buffer, sizeof(buffer), 9000);
+    int bytes = uart.read(buffer, sizeof(buffer) - 1, 9000);
     std::string response(buffer, buffer + bytes);
     printf("Response: %s for time\n", response.c_str());
     std::string expected = "+CCLK: ";
 
     if (response.find("OK")) {
-        auto pos = response.find(expected);
-        auto start_pos = pos + expected.size();
-        if (response.at(start_pos) == '"') ++start_pos;
-        auto end_pos = response.find_last_of('"');
-        PicoClock::init();
-        return PicoClock::setUtcString(response.substr(start_pos, (end_pos - start_pos)));
+        if (auto pos = response.find(expected); pos != std::string::npos) {
+            auto start_pos = pos + expected.size();
+            if (response.at(start_pos) == '"') ++start_pos;
+            auto end_pos = response.find_last_of('"');
+            PicoClock::init();
+            return PicoClock::setUtcInts(response.substr(start_pos, (end_pos - start_pos)));
+        }
     }
-    return 0;
+    return -1;
 }
 

@@ -16,7 +16,7 @@ class PicoClock {
 public:
     static void init();
     static bool setUtcEpoch(uint32_t epoch_s);
-    static bool setUtcString(const std::string &modemTimeStr);
+    static bool setUtcInts(const std::string &modemTimeStr);
     static uint32_t getUtcEpoch();
     static std::optional<std::tm>getUtcTm();
 };
