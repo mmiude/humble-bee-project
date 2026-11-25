@@ -23,75 +23,65 @@ int CellularModem::connectNetwork() {
 
     if (!sendAtCommand(R"(AT+CGDCONT=1,"IP","internet")", "OK", 2000)) return -1; // set access point name and packet data protocol
 
-    if (!sendAtCommand("AT+CIPMODE=1", "OK", 1000)) return -1; // enable transparent TCP mode -> paho can read/write raw MQTT bytes over UART to broker
+    if (!sendAtCommand("AT+CSSLCFG=\"sslversion\", 0,3", "OK", 3000)) return -1;
+    if (!sendAtCommand("AT+CSSLCFG=\"authmode\",0,0", "OK", 3000)) return -1;
+    //if (!sendAtCommand("AT+CIPMODE=1", "OK", 1000)) return -1; // enable transparent TCP mode -> paho can read/write raw MQTT bytes over UART to broker
+    if (!sendAtCommand("AT+CCHMODE=1", "OK", 1000)) return -1; // transparent mode with tls connection
 
-    return sendAtCommand("AT+NETOPEN", "+NETOPEN: 0", 10000) ? 0 : -1; // open network (plain text no tls yet)
+    if (!sendAtCommand("AT+CGACT=1,1", "OK", 5000)) return -1;
+    // AT+CGACT PDP context activate or deactivate -> do we have to do this?
+    // AT+CGPADDR=1 check that we have valid ip address
+    //return sendAtCommand("AT+NETOPEN", "+NETOPEN: 0", 10000) ? 0 : -1; // open network (plain text no tls yet)
+    if (!sendAtCommand("AT+CCHSTART", "OK", 5000)) return -1; // start ssl service
+    return sendAtCommand("AT+CCHSSLCFG=0,0", "OK", 9000) ? 0 : -1;
 }
 
 int CellularModem::disconnectNetwork() {
-    sendAtCommand("AT+NETCLOSE", "+NETCLOSE: 0", 5000);
+    if (!sendAtCommand("AT+CCHSTOP", "OK", 5000)) return -1; // stop ssl service
+    //sendAtCommand("AT+NETCLOSE", "+NETCLOSE: 0", 5000);
     vTaskDelay(500); // is this needed?
     return sendAtCommand("AT+CPOF", "OK", 2000) ? 0 : -1;
 }
 
 int CellularModem::connectSocket(const char *hostname, int port) {
     char cmd[128];
-    snprintf(cmd, sizeof(cmd), R"(AT+CIPOPEN=0,"TCP","%s",%d)", hostname, port); // open tcp socket
-    return sendAtCommand(cmd, "CONNECT", 15000) ? 0 : -1;
+    snprintf(cmd, sizeof(cmd), R"(AT+CCHOPEN=0,"%s",%d,2)", hostname, port); // connect to ssl server -> open tcp socket
+    //return sendAtCommand(cmd, "CONNECT", 15000) ? 0 : -1;
+    // AT+CCHADDR Get the IPv4 address
+    return sendAtCommand(cmd,"CONNECT" ,15000) ? 0 : -1;
 }
 
 int CellularModem::disconnectSocket() {
     vTaskDelay(pdMS_TO_TICKS(1000));
     uart.send("+++"); // sequence needed to end transparent mode
     vTaskDelay(pdMS_TO_TICKS(1000));
-
-    return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
+    // check that we have ended the data mode
+    //if (sendAtCommand("AT+CCHMODE?", "+CCHMODE: 0", 10000));   // +CCHMODE: <mode> OK TODO: think about how to check that we have left the transparent mode -> if not the at commands do not work
+    //return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
+    return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1; // disconnect from ssl server -> close tcp socket
 }
 
 int CellularModem::read(unsigned char *buffer, int len, int timeout) {
-    /*std::vector<uint8_t> temp_buf(len);
-    int rc = uart.read(temp_buf.data(), len, timeout);
-    std::string response(temp_buf.begin(), temp_buf.end());
-    printf("read method response: %s\n", response.c_str());
-    size_t pos = response.find("+CIPRXGET: 2,0");
-
-    *buffer = static_cast<unsigned char>(response);*/
-    // we need to strip down the extra shit from the response that the modem sends before sending forward to mqtt paho
     return uart.read(buffer, len, pdMS_TO_TICKS(timeout));
 }
 
 int CellularModem::write(unsigned char *buffer, int len, int timeout) {
-    /*char cmd[128];
-    snprintf(cmd, sizeof(cmd), "AT+CIPSEND=0,%d", len);
-    if (!sendAtCommand(cmd, ">", 1000)) return -1;
-    uart.write(buffer, len);
-
-    std::vector<uint8_t> rawResponse(128);
-    uart.read(rawResponse.data(), rawResponse.size(), pdMS_TO_TICKS(20000));
-    std::string response(rawResponse.begin(), rawResponse.end());
-
-    int link = -1, reqLen = 0, cnfLen = 0;
-    if (size_t pos = response.find("+CIPSEND:") ; pos != std::string::npos) {
-        if (sscanf(response.c_str() + pos, "+CIPSEND: %d,%d,%d", &link, &reqLen, &cnfLen) == 3) {
-            if (link == 0) return cnfLen;
-        }
-    }*/
     return uart.write(buffer, len, pdMS_TO_TICKS(timeout));
 }
 
 bool CellularModem::sendAtCommand(const std::string& cmd, const std::string &expected, uint32_t timeout_ms) {
 
-    //printf("sending at command\n");
-    uart.flush(); // flush any left over shit from the buffer
-    uart.send(cmd + "\r\n"); // send command
+    uart.flush();
+    uart.send(cmd + "\r\n");
 
     uint8_t buffer[248];
     int bytes = uart.read(buffer, sizeof(buffer) - 1, timeout_ms);
 
-    if (bytes > 0) {
+    while (bytes > 0) { // with CCHOPEN it receives first SMS DONE??? that's why multiple reads... think about this later on..
         std::string response(buffer, buffer + bytes);
         printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
         if (response.find(expected) != std::string::npos) return true;
+        bytes = uart.read(buffer,sizeof(buffer) - 1, timeout_ms);
     }
     return false;
 }
