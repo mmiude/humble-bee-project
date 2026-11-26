@@ -37,7 +37,7 @@ private:
     MQTT::Client<IPStackPaho, Countdown, 1024> client;
     std::string receivedMsg;
 
-    void connect();
+    bool connect();
     void publish(char *buf);
     static void messageCallback(MQTT::MessageData &md);
     void handleIncomingMessage(const char *msg);

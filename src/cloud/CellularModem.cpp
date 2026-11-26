@@ -26,8 +26,8 @@ int CellularModem::connectNetwork() {
     if (!sendAtCommand("AT+CCHMODE=1", "OK", 1000)) return -1; // transparent mode with tls connection
 
     if (!sendAtCommand("AT+CGACT=1,1", "OK", 5000)) return -1; // to make sure IP address is assigned
-    if (!sendAtCommand("AT+CCHSTART", "OK", 5000)) return -1; // start ssl service
-    return sendAtCommand("AT+CCHSSLCFG=0,0", "OK", 9000) ? 0 : -1;
+    //if (!sendAtCommand("AT+CCHSTART", "OK", 5000)) return -1; // start ssl service
+    return sendAtCommand("AT+CCHSTART", "OK", 5000) ? 0 : -1; // start ssl service
 }
 
 int CellularModem::disconnectNetwork() {
@@ -36,6 +36,7 @@ int CellularModem::disconnectNetwork() {
 }
 
 int CellularModem::connectSocket(const char *hostname, int port) {
+    if (!sendAtCommand("AT+CCHSSLCFG=0,0", "OK", 9000)) return -1;
     char cmd[128];
     snprintf(cmd, sizeof(cmd), R"(AT+CCHOPEN=0,"%s",%d,2)", hostname, port); // connect to ssl server -> open tcp socket
     return sendAtCommand(cmd,"CONNECT" ,15000) ? 0 : -1;
@@ -43,7 +44,7 @@ int CellularModem::connectSocket(const char *hostname, int port) {
 
 int CellularModem::disconnectSocket() {
     for (int i = 0; i < 3; i++) {
-        if (exitDataMode()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
+        if (exitTransparentMode()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
     }
     return -1;
 }
@@ -123,7 +124,7 @@ int CellularModem::syncTime() {
     return -1;
 }
 
-bool CellularModem::exitDataMode() {
+bool CellularModem::exitTransparentMode() {
     uart.flush();
     vTaskDelay(pdMS_TO_TICKS(1000));
     uart.send("+++"); // sequence needed to end transparent mode
@@ -138,7 +139,6 @@ bool CellularModem::exitDataMode() {
         if (response.find("OK") != std::string::npos) return true;
         if (response.find("ERROR") != std::string::npos) return false;
     }
-
     return false;
 }
 

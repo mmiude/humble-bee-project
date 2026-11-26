@@ -43,7 +43,11 @@ void MQTTCloud::run() {
         printf("synch pico's RTC clock\n");
         IP_stack.syncTime();
         printf("trying to connect MQTT broker\n");
-        connect();
+        if (!connect()) {
+            printf("[ERROR]: Unable to connect to MQTT broker.\n");
+            IP_stack.disconnect();
+            IP_stack.disconnectNetwork();
+        }
     }
 
     // once scheduling events have been read -> disconnect mqtt, socket and network connection
@@ -65,29 +69,35 @@ void MQTTCloud::run() {
     }
 }
 
-void MQTTCloud::connect() {
+bool MQTTCloud::connect() {
 
-    int rc = IP_stack.connect(ip_addr.c_str(), port); // TODO: what to do if tcp socket is not opened? 
-    if (rc != 0) printf("rc from TCP connect is %d\n", rc);
+    int rc = IP_stack.connect(ip_addr.c_str(), port);;
+    for (int i = 0; rc != 0 && i < 3; i++) { // we try tcp connection five times
+        rc = IP_stack.connect(ip_addr.c_str(), port);
+        printf("rc from TCP connect is %d\n", rc);
+    }
+    if (rc == -1) return false;
 
     printf("MQTT connecting\n");
-
     MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
     data.MQTTVersion = 4;
     data.clientID.cstring = (char *) "miia123";
-
     rc = client.connect(data);
 
     for (int i = 0; i < 3 && rc != 0; i++) {
         printf("rc from MQTT connect is %d\n", rc);
         rc = client.connect(data);
     }
+
     if (rc == 0) {
         printf("MQTT connected\n");
         rc = client.subscribe(topic_s.c_str(), MQTT::QOS0, messageCallback);
-        if (rc != 0) printf("rc from MQTT subscribe is %d\n", rc);
+        if (rc != 0) return false;
         printf("MQTT subscribed to topic: %s\n", topic_s.c_str());
-    } else printf("failed to connect MQTT rc: %d\n", rc); //TODO: what to do if connection fails?
+        return true;
+    }
+    printf("failed to connect MQTT rc: %d\n", rc);
+    return false;
 }
 
 void MQTTCloud::publish(char *buf) {

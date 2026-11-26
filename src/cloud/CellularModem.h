@@ -26,9 +26,10 @@ public:
 
 private:
     PicoOsUart uart;
+
     bool sendAtCommand(const std::string& cmd, const std::string &expected, uint32_t timeout_ms);
     bool checkNetworkRegistration();
-    bool exitDataMode();
+    bool exitTransparentMode();
 };
 
 
