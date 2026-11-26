@@ -52,13 +52,12 @@ int CellularModem::connectSocket(const char *hostname, int port) {
 }
 
 int CellularModem::disconnectSocket() {
-    vTaskDelay(pdMS_TO_TICKS(1000));
-    uart.send("+++"); // sequence needed to end transparent mode
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    for (int i = 0; i < 3; i++) if (exitDataMode()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
+    return -1;
     // check that we have ended the data mode
     //if (sendAtCommand("AT+CCHMODE?", "+CCHMODE: 0", 10000));   // +CCHMODE: <mode> OK TODO: think about how to check that we have left the transparent mode -> if not the at commands do not work
     //return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
-    return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1; // disconnect from ssl server -> close tcp socket
+     // disconnect from ssl server -> close tcp socket
 }
 
 int CellularModem::read(unsigned char *buffer, int len, int timeout) {
@@ -75,14 +74,16 @@ bool CellularModem::sendAtCommand(const std::string& cmd, const std::string &exp
     uart.send(cmd + "\r\n");
 
     uint8_t buffer[248];
-    int bytes = uart.read(buffer, sizeof(buffer) - 1, timeout_ms);
+    int bytes = 0;
 
-    while (bytes > 0) { // with CCHOPEN it receives first SMS DONE??? that's why multiple reads... think about this later on..
+    while ((bytes = uart.read(buffer, sizeof(buffer) - 1, timeout_ms))) {
         std::string response(buffer, buffer + bytes);
-        printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
+        printf("Resposne: %s for command: %s\n", response.c_str(), cmd.c_str());
         if (response.find(expected) != std::string::npos) return true;
-        bytes = uart.read(buffer,sizeof(buffer) - 1, timeout_ms);
+        if (response.find("ERROR") != std::string::npos) return false;
     }
+    printf("here\n");
+
     return false;
 }
 
@@ -100,7 +101,7 @@ bool CellularModem::checkNetworkRegistration() {
                 //printf("reg response: %s\n", response.c_str());
                 if (auto sub_str = strstr(response.c_str(), "+CEREG:"); sub_str != nullptr) {
                     if (sscanf(sub_str, "+CEREG: %d,%d", &n, &stat) == 2);
-                    if (stat == 1 || stat == 6) return true;
+                    if (stat == 1 || stat == 5) return true;
                 }
             }
         }
@@ -130,5 +131,24 @@ int CellularModem::syncTime() {
         }
     }
     return -1;
+}
+
+bool CellularModem::exitDataMode() {
+    uart.flush();
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    uart.send("+++"); // sequence needed to end transparent mode
+    vTaskDelay(pdMS_TO_TICKS(1000));
+
+    uint8_t buffer[124];
+    int bytes = 0;
+
+    while ((bytes = uart.read(buffer, sizeof(buffer) - 1, 1000))) {
+        std::string response(buffer, buffer + bytes);
+        printf("Resposne: %s for command: %s\n", response.c_str(), "+++");
+        if (response.find("OK") != std::string::npos) return true;
+        if (response.find("ERROR") != std::string::npos) return false;
+    }
+
+    return false;
 }
 

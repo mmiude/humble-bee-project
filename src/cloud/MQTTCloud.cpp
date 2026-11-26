@@ -67,7 +67,7 @@ void MQTTCloud::run() {
 
 void MQTTCloud::connect() {
 
-    int rc = IP_stack.connect(ip_addr.c_str(), port);
+    int rc = IP_stack.connect(ip_addr.c_str(), port); // TODO: what to do if tcp socket is not opened? 
     if (rc != 0) printf("rc from TCP connect is %d\n", rc);
 
     printf("MQTT connecting\n");
