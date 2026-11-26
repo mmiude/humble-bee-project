@@ -15,49 +15,37 @@ int CellularModem::connectNetwork() {
 
     if (sendAtCommand ("AT+CPIN?", "+CPIN: SIM PIN", 500)) { // check if sim card needs pin code
         if (!sendAtCommand("AT+CPIN=\"1234\"", "OK", 2000)) return -1;
-    } else printf("No pin code needed.\n");
+    }
 
     if (!sendAtCommand("AT+CTZU=1", "OK", 9000)) return -1; // enable automatic time and time zone update via NITZ -> this is needed that AT+CCLK returns current time
-
     if (!checkNetworkRegistration()) return -1;
-
     if (!sendAtCommand(R"(AT+CGDCONT=1,"IP","internet")", "OK", 2000)) return -1; // set access point name and packet data protocol
 
     if (!sendAtCommand("AT+CSSLCFG=\"sslversion\", 0,3", "OK", 3000)) return -1;
     if (!sendAtCommand("AT+CSSLCFG=\"authmode\",0,0", "OK", 3000)) return -1;
-    //if (!sendAtCommand("AT+CIPMODE=1", "OK", 1000)) return -1; // enable transparent TCP mode -> paho can read/write raw MQTT bytes over UART to broker
     if (!sendAtCommand("AT+CCHMODE=1", "OK", 1000)) return -1; // transparent mode with tls connection
 
-    if (!sendAtCommand("AT+CGACT=1,1", "OK", 5000)) return -1;
-    // AT+CGACT PDP context activate or deactivate -> do we have to do this?
-    // AT+CGPADDR=1 check that we have valid ip address
-    //return sendAtCommand("AT+NETOPEN", "+NETOPEN: 0", 10000) ? 0 : -1; // open network (plain text no tls yet)
+    if (!sendAtCommand("AT+CGACT=1,1", "OK", 5000)) return -1; // to make sure IP address is assigned
     if (!sendAtCommand("AT+CCHSTART", "OK", 5000)) return -1; // start ssl service
     return sendAtCommand("AT+CCHSSLCFG=0,0", "OK", 9000) ? 0 : -1;
 }
 
 int CellularModem::disconnectNetwork() {
     if (!sendAtCommand("AT+CCHSTOP", "OK", 5000)) return -1; // stop ssl service
-    //sendAtCommand("AT+NETCLOSE", "+NETCLOSE: 0", 5000);
-    vTaskDelay(500); // is this needed?
     return sendAtCommand("AT+CPOF", "OK", 2000) ? 0 : -1;
 }
 
 int CellularModem::connectSocket(const char *hostname, int port) {
     char cmd[128];
     snprintf(cmd, sizeof(cmd), R"(AT+CCHOPEN=0,"%s",%d,2)", hostname, port); // connect to ssl server -> open tcp socket
-    //return sendAtCommand(cmd, "CONNECT", 15000) ? 0 : -1;
-    // AT+CCHADDR Get the IPv4 address
     return sendAtCommand(cmd,"CONNECT" ,15000) ? 0 : -1;
 }
 
 int CellularModem::disconnectSocket() {
-    for (int i = 0; i < 3; i++) if (exitDataMode()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
+    for (int i = 0; i < 3; i++) {
+        if (exitDataMode()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
+    }
     return -1;
-    // check that we have ended the data mode
-    //if (sendAtCommand("AT+CCHMODE?", "+CCHMODE: 0", 10000));   // +CCHMODE: <mode> OK TODO: think about how to check that we have left the transparent mode -> if not the at commands do not work
-    //return sendAtCommand("AT+CIPCLOSE=0", "+CIPCLOSE: 0,0", 5000) ? 0 : -1;
-     // disconnect from ssl server -> close tcp socket
 }
 
 int CellularModem::read(unsigned char *buffer, int len, int timeout) {
@@ -115,20 +103,22 @@ int CellularModem::syncTime() {
     uart.flush();
     uart.send("AT+CCLK?\r\n");
     uint8_t buffer[248];
+    int bytes = 0;
 
-    int bytes = uart.read(buffer, sizeof(buffer) - 1, 9000);
-    std::string response(buffer, buffer + bytes);
-    printf("Response: %s for time\n", response.c_str());
-    std::string expected = "+CCLK: ";
+    while ((bytes = uart.read(buffer, sizeof(buffer) - 1, 9000))) {
+        std::string response(buffer, buffer + bytes);
+        std::string expected = "+CCLK: ";
 
-    if (response.find("OK")) {
-        if (auto pos = response.find(expected); pos != std::string::npos) {
-            auto start_pos = pos + expected.size();
-            if (response.at(start_pos) == '"') ++start_pos;
-            auto end_pos = response.find_last_of('"');
-            PicoClock::init();
-            return PicoClock::setUtcInts(response.substr(start_pos, (end_pos - start_pos)));
+        if (response.find("OK")) {
+            if (auto pos = response.find(expected); pos != std::string::npos) {
+                auto start_pos = pos + expected.size();
+                if (response.at(start_pos) == '"') ++start_pos;
+                auto end_pos = response.find_last_of('"');
+                PicoClock::init();
+                return PicoClock::setUtcInts(response.substr(start_pos, (end_pos - start_pos))) ? 0 : -1;
+            }
         }
+        if (response.find("ERROR")) return -1;
     }
     return -1;
 }
