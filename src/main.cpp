@@ -1,10 +1,14 @@
 #include <iostream>
 #include <sstream>
 #include <memory>
+#include <ctime>
+#include <iomanip>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
 #include "hardware/gpio.h"
+#include "hardware/rtc.h"
+#include "pico/util/datetime.h"
 #include "pico/stdlib.h"
 #include "MotorOptoForkPair.h"
 #include "MotorUnitController.h"
@@ -13,6 +17,12 @@
 #include "ISensors.h"
 #include "Scd30.h"
 #include "PicoI2C.h"
+#include "CellularModem.h"
+#include "PicoClock.h"
+#include "JsonHandler.h"
+#include <limits>
+#include "Shell.h"
+#include "MQTTCloud.h"
 
 
 #include "hardware/timer.h"
@@ -29,50 +39,6 @@ void vApplicationStackOverflowHook( TaskHandle_t xTask, char * pcTaskName ) {
     else panic("Stack overflow of unnamed task");
 }
 }
-
-
-void dummy_task(void *params) {
-
-    auto controller_q = static_cast<QueueHandle_t>(params);
-    std::string command;
-    SystemCommands commandToSend;
-
-    while (true) {
-        std::cout << "Enter command: (ON/OFF/CALIB) : " << std::flush;
-        if (std::cin >> command) {
-            if (command == "ON" || command == "on") {
-                commandToSend = SystemCommands::CollectionOn;
-                xQueueSendToBack(controller_q, &commandToSend, 0);
-            }
-            else if (command == "OFF" || command == "off") {
-                commandToSend = SystemCommands::CollectionOff;
-                xQueueSendToBack(controller_q, &commandToSend, 0);
-            }
-            else if (command == "CALIB" || command == "calib") {
-                commandToSend = SystemCommands::CalibrateEntranceDisk;
-                xQueueSendToBack(controller_q, &commandToSend, 0);
-            }
-            else std::cout << "Unknown command. try again." << std::endl;
-        }
-        vTaskDelay(pdMS_TO_TICKS(20));
-    }
-}
-
-void sensor_dummy(void *params) {
-
-    vTaskDelay(3000);
-    auto i2c_bus = std::make_shared<PicoI2C>(1, 50000);
-    Scd30 sensor(i2c_bus, 0x61);
-
-    while (true) {
-
-        sensor.initSensor();
-        vTaskDelay(3000);
-        sensor.readMeasurementValue();
-        vTaskDelay(1000);
-    }
-}
-
 
 int main()
 {
@@ -94,17 +60,15 @@ int main()
         .optoForkPin = 19
     };
 
-    QueueHandle_t controller_queue = xQueueCreate(5, sizeof(SystemCommands));
+    QueueHandle_t controller_queue = xQueueCreate(5, sizeof(systemCommand));
+    QueueHandle_t cloud_queue = xQueueCreate(3, sizeof(cloudCommand));
 
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
-    static SystemController mainController(motorController, 18, 17, controller_queue); // big opto fork pins will be changed still
+    static SystemController mainController(motorController, 18, 17, controller_queue);
+    static Shell shell(controller_queue, cloud_queue);
+    static MQTTCloud cloud(controller_queue, cloud_queue, "humbleBee/schedule", "humbleBee/time", "broker.hivemq.com", 	8883);
 
     printf("\nBoot\n");
-
-    xTaskCreate(dummy_task, "DUMMY", 256, controller_queue, tskIDLE_PRIORITY + 1, NULL);
-    printf("\nBoot\n");
-
-    //xTaskCreate(sensor_dummy, "DUMMY_SENSOR", 256, NULL, tskIDLE_PRIORITY + 1, NULL);
 
     vTaskStartScheduler();
 

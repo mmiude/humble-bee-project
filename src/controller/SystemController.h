@@ -9,6 +9,9 @@
 #include "MotorUnitController.h"
 #include "TrafficCounter.h"
 #include "SystemTypes.h"
+#include <vector>
+
+#include "timers.h"
 
 class SystemController {
 public:
@@ -16,6 +19,7 @@ public:
      ~SystemController() = default;
 
 private:
+     static void event_timer_callback(TimerHandle_t xTimer);
      static void task_runner(void *params);
      void run();
 
@@ -24,6 +28,11 @@ private:
 
      QueueHandle_t controller_queue;
      TaskHandle_t task_handle;
+     TimerHandle_t timer_handle;
+
+     std::vector<scheduleEvents> events;
+
+     void checkNextSchedulingEvent();
 
 };
 
