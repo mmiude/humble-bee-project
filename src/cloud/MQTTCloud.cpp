@@ -26,7 +26,7 @@ void MQTTCloud::task_runner(void *params) {
 
 void MQTTCloud::run() {
 
-    cloudCommand data{};
+    cloudEvent data{};
     xQueueReceive(cloud_q, &data, portMAX_DELAY);
     // first set the transport method: wifi / 4G module -> atm only wifi available
     if (data.type == SystemEvent::WIFI_CREDENTIALS) { // Wi-Fi does not work if domain name is passed instead of ip address atm
@@ -132,19 +132,22 @@ void MQTTCloud::messageCallback(MQTT::MessageData &md) {
 void MQTTCloud::handleIncomingMessage(const char *msg) {
 
     std::vector<scheduleEvents> events;
-    int id;
-    systemCommand data{};
+    controllerEvent data{};
 
-    if (JsonHandler::parseScheduleEvents(msg, events, id)) { // do we need any id here even?
-        data.type = SystemEvent::UPDATE_SCHEDULE;
-        data.schedule.scheduleId = 0; // just a placeholder for now. lets see if we need server to send any id with scheduling events
-        data.schedule.eventCount = std::min(static_cast<int>(events.size()), MAX_SCHEDULING_EVENTS_PER_BATCH); // this needs to be checked as well if the size is bigger then max batch size...
-
-        for (int i = 0; auto &e : events) {
+    if (JsonHandler::parseScheduleEvents(msg, events)) {
+        for (auto &e : events) {
             printf("event: %lu - %lu\n", e.start, e.end);
-            data.schedule.events[i++] = e;
+            data = {.type = SystemEvent::COLLECTION_ON, .time = e.start};
+            if (xQueueSendToBack(controller_q, &data, 0) != pdTRUE) {
+                printf("[ERROR]: cloud_q full -> dropped scheduling event.\n");
+            }
+            data = {.type = SystemEvent::COLLECTION_OFF, .time = e.end};
+            if (xQueueSendToBack(controller_q, &data, 0) != pdTRUE) {
+                printf("[ERROR]: cloud_q full -> dropped scheduling event.\n");
+            }
+            vTaskDelay(pdMS_TO_TICKS(20));
         }
-        printf("sending to cloud\n");
+        data = {.type = SystemEvent::ALL_EVENTS_RECEIVED, .time = 0};
         xQueueSendToBack(controller_q, &data, 0);
     } else printf("failed to parse json\n");
 }

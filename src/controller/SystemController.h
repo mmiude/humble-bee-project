@@ -5,6 +5,7 @@
 #ifndef HUMBLE_BEE_PROJECT_SYSTEMCONTROLLER_H
 #define HUMBLE_BEE_PROJECT_SYSTEMCONTROLLER_H
 
+#include <deque>
 #include <memory>
 #include "MotorUnitController.h"
 #include "TrafficCounter.h"
@@ -19,7 +20,8 @@ public:
      ~SystemController() = default;
 
 private:
-     static void event_timer_callback(TimerHandle_t xTimer);
+     static void scheduling_timer_callback(TimerHandle_t xTimer);
+     static void sending_interval_timer_callback(TimerHandle_t xTimer);
      static void task_runner(void *params);
      void run();
 
@@ -28,11 +30,13 @@ private:
 
      QueueHandle_t controller_queue;
      TaskHandle_t task_handle;
-     TimerHandle_t timer_handle;
+     TimerHandle_t timer_handle_s;
+     TimerHandle_t timer_handle_i;
 
-     std::vector<scheduleEvents> events;
+     std::deque<controllerEvent> events;
 
-     void checkNextSchedulingEvent();
+     void checkNextEvent();
+     void deletePastEvents();
 
 };
 

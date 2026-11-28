@@ -12,13 +12,19 @@ SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCon
 motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), controller_queue(controller_q){
     task_handle = nullptr;
     xTaskCreate(SystemController::task_runner, "SYSTEM_CONTROLLER", 256, this, tskIDLE_PRIORITY + 2, &task_handle);
-    timer_handle = xTimerCreate("EVENT_TIMER", pdMS_TO_TICKS(1000), pdFALSE, this, SystemController::event_timer_callback);
+    timer_handle_s = xTimerCreate("SCHEDULING_TIMER", pdMS_TO_TICKS(1000), pdFALSE, this, SystemController::scheduling_timer_callback);
+    timer_handle_i = xTimerCreate("INTERVAL_TIMER", pdMS_TO_TICKS(1000), pdTRUE, this, SystemController::sending_interval_timer_callback);
+
 }
 
-void SystemController::event_timer_callback(TimerHandle_t xTimer) {
+void SystemController::scheduling_timer_callback(TimerHandle_t xTimer) {
     auto instance = static_cast<SystemController*>(pvTimerGetTimerID(xTimer));
-    systemCommand cmd = {.type = SystemEvent::RUN_NEXT_SCHEDULE_EVENT, .schedule{}};
-    xQueueSendToBack(instance->controller_queue, &cmd, 0);
+    controllerEvent event = {.type = SystemEvent::RUN_NEXT_SCHEDULE_EVENT, .time = 0};
+    xQueueSendToBack(instance->controller_queue, &event, 0);
+}
+
+void SystemController::sending_interval_timer_callback(TimerHandle_t xTimer) {
+    // for sending sensor data to cloud -> used also as a wake up event -> cloud sends all pending staff back once sensor data is received
 }
 
 void SystemController::task_runner(void *params) {
@@ -29,23 +35,26 @@ void SystemController::task_runner(void *params) {
 void SystemController::run() {
 
     // check system info from nvs -> if scheduling data found -> check next event
-    motorController->calibrateEntranceDisk();
-    systemCommand command;
+    //motorController->calibrateEntranceDisk();
+    controllerEvent event;
 
     while (true) {
-        if (xQueueReceive(controller_queue, &command, pdMS_TO_TICKS(200000)) == pdPASS) { // timeout here defines how often we want to read the sensors
-            switch (command.type) {
-                case SystemEvent::UPDATE_SCHEDULE:
-                    printf("received update schedule event\n");
-                    events.assign(command.schedule.events, command.schedule.events + command.schedule.eventCount); // deque ehkä mielummin?
-                    std::ranges::sort(events, [] (const scheduleEvents &a, const scheduleEvents &b) {return a.start < b.start;}); // sort the vector
-                    checkNextSchedulingEvent();
-                    // save scheduling info to flash
+        if (xQueueReceive(controller_queue, &event, pdMS_TO_TICKS(200000)) == pdPASS) { // timeout here defines how often we want to read the sensors
+            switch (event.type) {
+                case SystemEvent::COLLECTION_ON:
+                    events.push_back(event);
+                    break;
+                case SystemEvent::COLLECTION_OFF:
+                    events.push_back(event);
+                    break;
+                case SystemEvent::ALL_EVENTS_RECEIVED:
+                    std::ranges::sort(events, [] (const controllerEvent &a, const controllerEvent &b) {return a.time < b.time;});
+                    deletePastEvents();
+                    checkNextEvent();
                     break;
                 case SystemEvent::RUN_NEXT_SCHEDULE_EVENT:
-                    checkNextSchedulingEvent();
-                    // this is sent through the timer
-                    // run command and set the timer according to the next entry
+                    printf("received all events.\n");
+                    checkNextEvent();
                     break;
                 case SystemEvent::CALIBRATE_SYSTEM:
                     // calibrate motors according to the motor id
@@ -61,28 +70,40 @@ void SystemController::run() {
     }
 }
 
-void SystemController::checkNextSchedulingEvent() {
-    //check current RTC time from pico -> compare to event vector to see what is next event to execute -> set timer accordingly
+void SystemController::checkNextEvent() {
     uint32_t currentTime = PicoClock::getUtcEpoch();
-
     std::cout << "current time: " << currentTime << "\n";
 
-    if (const auto it = std::ranges::find_if(events, [currentTime] (const scheduleEvents &e) {return e.end > currentTime;}); it != events.end()) {
-        std::cout << "current time: " << currentTime << " start: " << it->start << " end: " << it->end << "\n";
-        if (currentTime >= it->start && currentTime < it->end ) {
-            motorController->setPollenCollectionOn(true);
-            uint32_t secondsToStopCollection = it->end - currentTime;
-            std::cout << "setting collection on. timer time: " << secondsToStopCollection << "\n";
-            xTimerChangePeriod(timer_handle, pdMS_TO_TICKS(secondsToStopCollection * 1000), 0);
-        } else if (currentTime < it->start) {
-            motorController->setPollenCollectionOn(false);
-            uint32_t secondsToStartCollection = it->start - currentTime;
-            std::cout << "setting collection off. timer time: " << secondsToStartCollection << "\n";
-            xTimerChangePeriod(timer_handle, pdMS_TO_TICKS(secondsToStartCollection * 1000), 0);
+    // check if events is not empty and first event time is bigger then current
+    if (events.empty()) printf("no more events pending.\n");
+
+    else {
+        controllerEvent e = events.front();
+        if (e.time > currentTime) {
+            const auto timer_t = (e.time - currentTime) * 1000;
+
+            if (e.type == SystemEvent::COLLECTION_ON && e.time > currentTime) {
+                printf("turn pollen collection off. Timer running in %lu secs\n", timer_t / 1000);
+                //motorController->setPollenCollectionOn(false);
+                xTimerChangePeriod(timer_handle_s, pdMS_TO_TICKS(timer_t), 0);
+            }
+            else if (e.type == SystemEvent::COLLECTION_OFF && e.time > currentTime) {
+                printf("turn pollen collection on. Timer running in %lu secs\n", timer_t / 1000);
+                //motorController->setPollenCollectionOn(true);
+                xTimerChangePeriod(timer_handle_s, pdMS_TO_TICKS(timer_t), 0);
+            }
         }
-    } else {
-        events.clear();
-        std::cout << "no more events to schedule. vector size: " << events.size() << std::endl;
-        motorController->setPollenCollectionOn(false);
+        else printf("undefined event type.\n");
+        events.pop_front();
+    }
+    printf("events left: %d\n", events.size());
+}
+
+void SystemController::deletePastEvents() {
+    uint32_t currentTime = PicoClock::getUtcEpoch();
+
+    for (auto it = events.begin(); it != events.end();) {
+        if (it->time < currentTime) it = events.erase(it);
+        else ++it;
     }
 }

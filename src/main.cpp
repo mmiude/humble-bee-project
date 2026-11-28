@@ -60,8 +60,8 @@ int main()
         .optoForkPin = 19
     };
 
-    QueueHandle_t controller_queue = xQueueCreate(5, sizeof(systemCommand));
-    QueueHandle_t cloud_queue = xQueueCreate(3, sizeof(cloudCommand));
+    QueueHandle_t controller_queue = xQueueCreate(5, sizeof(controllerEvent));
+    QueueHandle_t cloud_queue = xQueueCreate(3, sizeof(cloudEvent));
 
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
     static SystemController mainController(motorController, 18, 17, controller_queue);

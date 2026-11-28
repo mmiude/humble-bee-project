@@ -25,14 +25,14 @@ SystemEvent JsonHandler::checkEventType(std::string_view json) {
     const auto& value_t = tokens[index + 1];
     const std::string_view value = json.substr(value_t.start, value_t.end - value_t.start);
 
-    if (value == "schedule") return SystemEvent::UPDATE_SCHEDULE;
-    if (value == "calibrate") return SystemEvent::CALIBRATE_SYSTEM;
+    //if (value == "schedule") return SystemEvent::UPDATE_SCHEDULE;
+    //if (value == "calibrate") return SystemEvent::CALIBRATE_SYSTEM;
 
     return SystemEvent::UNKNOWN;
 
 }
 
-bool JsonHandler::parseScheduleEvents(std::string_view json, std::vector<scheduleEvents>& events, int& event_id) {
+bool JsonHandler::parseScheduleEvents(std::string_view json, std::vector<scheduleEvents>& events) {
 
     std::cout << "parsing line: " << json << std::endl;
 
@@ -43,15 +43,31 @@ bool JsonHandler::parseScheduleEvents(std::string_view json, std::vector<schedul
 
     events.clear(); // make sure there's no old events
 
-    if (const int tokens_n = jsmn_parse(&parser, json.data(), json.length(), tokens.data(), tokens.size()); tokens_n < 1 || tokens[0].type != JSMN_OBJECT) {
-        std:: cout << "Object expected" << std::endl;
+    if (const int tokens_n = jsmn_parse(&parser, json.data(), json.length(), tokens.data(), tokens.size()); tokens_n < 1 || tokens[0].type != JSMN_ARRAY) {
+        std:: cout << "Array expected" << std::endl;
         return false;
     }
 
-    int index = checkToken(json, tokens.data(), tokens.size(), "events");
-    if (index == -1) return false;
+    int pairs = tokens[0].size;
+    printf("Num of pairs: %d\n", pairs);
 
-    const jsmntok_t& array_t = tokens[index + 1];
+    int index = 1;
+    for (int i = 0; i < pairs; i++) {
+        auto start_t = tokens[++index];
+        auto end_t = tokens[++index];
+
+        if (auto [ptr, ec] = std::from_chars(json.data() + start_t.start, json.data() + start_t.end, schedule_event.start); ec != std::errc{}) return false;
+        if (auto [ptr, ec] = std::from_chars(json.data() + end_t.start, json.data() + end_t.end, schedule_event.end); ec != std::errc{}) return false;
+
+        printf("start: %lu, end: %lu\n", schedule_event.start, schedule_event.end);
+        events.push_back(schedule_event);
+        ++index;
+    }
+
+    /*int index = checkToken(json, tokens.data(), tokens.size(), "events");
+    if (index == -1) return false;*/
+
+    /*const jsmntok_t& array_t = tokens[index + 1];
     if (array_t.type != JSMN_ARRAY) return false;
 
     index += 2;
@@ -67,7 +83,7 @@ bool JsonHandler::parseScheduleEvents(std::string_view json, std::vector<schedul
         if (auto [ptr, ec] = std::from_chars(start_value.data(), start_value.data() + start_value.size(), schedule_event.start); ec != std::errc{}) return false; // if conversion is not possible
         if (auto [ptr, ec] = std::from_chars(end_value.data(), end_value.data() + end_value.size(), schedule_event.end); ec != std::errc{}) return false; // if conversion is not possible
         events.push_back(schedule_event);
-    }
+    }*/
     return true;
 }
 

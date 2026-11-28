@@ -86,7 +86,7 @@ void Shell::processLine(const std::string &line) {
 }
 
 void Shell::setTime() const {
-    cloudCommand data{};
+    cloudEvent data{};
     data.type = SystemEvent::CELLULAR_MODULE;
     xQueueSendToBack(cloud_queue, &data, 0);
 }
@@ -94,7 +94,7 @@ void Shell::setTime() const {
 void Shell::sendCredentials() {
     const std::string ssid = promptString("Enter SSID: ");
     const std::string pwd = promptString("Enter PWD: ");
-    cloudCommand data{};
+    cloudEvent  data{};
     data.type = SystemEvent::WIFI_CREDENTIALS;
     snprintf(data.credentials.ssid, sizeof(data.credentials.ssid), "%s", ssid.c_str());
     snprintf(data.credentials.pwd, sizeof(data.credentials.pwd), "%s", pwd.c_str());
@@ -102,7 +102,7 @@ void Shell::sendCredentials() {
 }
 
 void Shell::getCurrentPicoTime() {
-    cloudCommand data{};
+    cloudEvent  data{};
     uint32_t epoch_seconds = PicoClock::getUtcEpoch();
     std::cout << "current pico time in epoch seconds: " << epoch_seconds << std::endl;
     if (const auto t = PicoClock::getUtcTm(); t != std::nullopt) {
@@ -115,7 +115,7 @@ void Shell::getCurrentPicoTime() {
     }
 }
 
-void Shell::addSchedule() {
+void Shell::addSchedule() { // TODO: modify scheduling event sending one by one as in cloud side
     std::vector<scheduleEvents> added_events;
     std::string line{};
 
@@ -134,15 +134,15 @@ void Shell::addSchedule() {
         vTaskDelay(pdMS_TO_TICKS(200));
      }
 
-    systemCommand cmd = {.type = SystemEvent::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = added_events.size(), .events{}}};
+    /*controllerEvent  cmd = {.type = SystemEvent::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = added_events.size(), .events{}}};
     for (auto index = 0; const auto &e : added_events) {
         cmd.schedule.events[index++] = e;
     }
-    xQueueSendToBack(controller_queue, &cmd, 0);
+    xQueueSendToBack(controller_queue, &cmd, 0);*/
 }
 
 void Shell::printHelp() {
-    cloudCommand data{};
+    cloudEvent  data{};
     data.type = SystemEvent::DISCONNECT;
     xQueueSendToBack(cloud_queue, &data, 0);
 }
