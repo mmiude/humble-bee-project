@@ -82,12 +82,12 @@ void SystemController::checkNextEvent() {
         if (e.time > currentTime) {
             const auto timer_t = (e.time - currentTime) * 1000;
 
-            if (e.type == SystemEvent::COLLECTION_ON && e.time > currentTime) {
+            if (e.type == SystemEvent::COLLECTION_ON) {
                 printf("turn pollen collection off. Timer running in %lu secs\n", timer_t / 1000);
                 //motorController->setPollenCollectionOn(false);
                 xTimerChangePeriod(timer_handle_s, pdMS_TO_TICKS(timer_t), 0);
             }
-            else if (e.type == SystemEvent::COLLECTION_OFF && e.time > currentTime) {
+            else if (e.type == SystemEvent::COLLECTION_OFF) {
                 printf("turn pollen collection on. Timer running in %lu secs\n", timer_t / 1000);
                 //motorController->setPollenCollectionOn(true);
                 xTimerChangePeriod(timer_handle_s, pdMS_TO_TICKS(timer_t), 0);
