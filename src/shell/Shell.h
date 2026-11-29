@@ -35,7 +35,7 @@ private:
     void getCurrentPicoTime();
     void addSchedule();
     void printHelp();
-    void checkSchedulingLine(const std::string &line, std::vector<scheduleEvents> &events);
+    void checkSchedulingLine(const std::string &line);
     static uint32_t convertToEpoch(int year, int month, int day, int hour, int minute);
 };
 

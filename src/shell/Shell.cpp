@@ -123,22 +123,15 @@ void Shell::addSchedule() { // TODO: modify scheduling event sending one by one 
 
     while (true) {
         line.clear();
-        if (added_events.size() <  MAX_SCHEDULING_EVENTS_PER_BATCH) {
-            line = promptString(R"(Enter start and end time ("year/month/day_hour:min-day_hour:min") or "q" to quit: )");
-            if (line == "q") break;
-            checkSchedulingLine(line, added_events);
-        } else {
-            std::cout << "scheduling entries full. sending forward. " << "\n";
+        line = promptString(R"(Enter start and end time ("year/month/day_hour:min-day_hour:min") or "q" to quit: )");
+        if (line == "q") {
+            controllerEvent data = {.type = SystemEvent::ALL_EVENTS_RECEIVED, .time = 0};
+            xQueueSendToBack(controller_queue, &data, 0);
             break;
         }
+        checkSchedulingLine(line);
         vTaskDelay(pdMS_TO_TICKS(200));
      }
-
-    /*controllerEvent  cmd = {.type = SystemEvent::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = added_events.size(), .events{}}};
-    for (auto index = 0; const auto &e : added_events) {
-        cmd.schedule.events[index++] = e;
-    }
-    xQueueSendToBack(controller_queue, &cmd, 0);*/
 }
 
 void Shell::printHelp() {
@@ -147,7 +140,7 @@ void Shell::printHelp() {
     xQueueSendToBack(cloud_queue, &data, 0);
 }
 
-void Shell::checkSchedulingLine(const std::string &line, std::vector<scheduleEvents> &events) {
+void Shell::checkSchedulingLine(const std::string &line) {
 
     int yy{}, mo{}, day_s{}, hour_s{}, min_s{}, day_e{}, hour_e{}, min_e{};
     int parsed = sscanf(line.c_str(), "%d/%d/%d_%d:%d-%d_%d:%d", &yy, &mo, &day_s, &hour_s, &min_s, &day_e, &hour_e, &min_e);
@@ -158,10 +151,15 @@ void Shell::checkSchedulingLine(const std::string &line, std::vector<scheduleEve
 
         if (end_epoch <= start_epoch) std::cout << "\n[ERROR] End time must be after start time!\n";
         else {
-            scheduleEvents event = {.start = start_epoch, .end = end_epoch};
-            events.push_back(event);
+            controllerEvent data = {.type = SystemEvent::COLLECTION_ON, .time = start_epoch};
+            if (xQueueSendToBack(controller_queue, &data, 0) != pdTRUE) {
+                printf("[ERROR]: cloud_q full -> dropped scheduling event.\n");
+            }
+            data = {.type = SystemEvent::COLLECTION_OFF, .time = end_epoch};
+            if (xQueueSendToBack(controller_queue, &data, 0) != pdTRUE) {
+                printf("[ERROR]: cloud_q full -> dropped scheduling event.\n");
+            }
         }
-
     } else std::cout << "[ERROR] while parsing line: " << line << "\n";
 }
 

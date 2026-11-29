@@ -48,12 +48,12 @@ void SystemController::run() {
                     events.push_back(event);
                     break;
                 case SystemEvent::ALL_EVENTS_RECEIVED:
+                    printf("received all events.\n");
                     std::ranges::sort(events, [] (const controllerEvent &a, const controllerEvent &b) {return a.time < b.time;});
                     deletePastEvents();
                     checkNextEvent();
                     break;
                 case SystemEvent::RUN_NEXT_SCHEDULE_EVENT:
-                    printf("received all events.\n");
                     checkNextEvent();
                     break;
                 case SystemEvent::CALIBRATE_SYSTEM:
