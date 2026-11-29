@@ -12,10 +12,12 @@
 
 MQTTCloud * MQTTCloud::instance = nullptr;
 
-MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &topic_sub, const std::string topic_pub, const std::string &ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), topic_s(topic_sub), topic_p(topic_pub), ip_addr(ipaddress_), port(port_),
+MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), ip_addr(ipaddress_), port(port_),
 client(MQTT::Client<IPStackPaho, Countdown, 1024>(IP_stack)) {
     instance = this;
     receivedMsg = {};
+    sub_topics = {"humbleBee/schedule", "humbleBee/command", "humbleBee/config/reporting"};
+    pub_topics = {"humbleBee/co2", "humbleBee/bees", "humbleBee/ack"};
     xTaskCreate(MQTTCloud::task_runner, "MQTT_CLOUD", 256 * 8, this, tskIDLE_PRIORITY + 2, &task_handle);
 }
 
@@ -56,7 +58,8 @@ void MQTTCloud::run() {
         if (xQueueReceive(cloud_q, &data, pdMS_TO_TICKS(200)) == pdTRUE) { // we could block here with portMAX_DELAY until next wake up event is received
             // once waken up -> send sensor data to cloud -> read scheduling events -> once confirmed -> back to sleep
             if (data.type == SystemEvent::GET_TIME) {
-                publish(data.buffer);
+                char test[] = "OK";
+                publish(test, pub_topics[2].data());
             }
             if (data.type == SystemEvent::DISCONNECT) {
                 if (int rc = IP_stack.disconnect(); rc == 0) {
@@ -91,16 +94,19 @@ bool MQTTCloud::connect() {
 
     if (rc == 0) {
         printf("MQTT connected\n");
-        rc = client.subscribe(topic_s.c_str(), MQTT::QOS0, messageCallback);
-        if (rc != 0) return false;
-        printf("MQTT subscribed to topic: %s\n", topic_s.c_str());
+        for (auto &t : sub_topics) {
+            rc = client.subscribe(t.c_str(), MQTT::QOS0, messageCallback);
+            if (rc != 0) return false;
+            printf("MQTT subscribed to topic: %s\n", t.c_str());
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
         return true;
     }
     printf("failed to connect MQTT rc: %d\n", rc);
     return false;
 }
 
-void MQTTCloud::publish(char *buf) {
+void MQTTCloud::publish(char *buf, char *topic) {
     int rc = 0;
     if (!client.isConnected()) {
         printf("not connected\n");
@@ -113,14 +119,16 @@ void MQTTCloud::publish(char *buf) {
     message.payloadlen = strlen(buf);
     message.qos = MQTT::QOS0;
 
-    rc = client.publish(topic_p.c_str(), message);
+    rc = client.publish(topic, message);
     printf("publish rc = %d\n", rc);
 }
 
 void MQTTCloud::messageCallback(MQTT::MessageData &md) {
     MQTT::Message &message = md.message;
 
-    printf("Message arrived: qos %d, retained %d, dup %d, packet id %d\n",
+    std::string topic{md.topicName.lenstring.data, static_cast<size_t>(md.topicName.lenstring.len)};
+
+    printf("Message arrived: topic: %s, qos %d, retained %d, dup %d, packet id %d\n", topic.c_str(),
            message.qos, message.retained, message.dup, message.id);
 
     // TODO: check which topic the message is coming from if we need to receive other then scheduling events as well

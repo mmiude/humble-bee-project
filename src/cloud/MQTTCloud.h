@@ -13,10 +13,11 @@
 #include "FreeRTOS.h"
 #include "queue.h"
 #include "task.h"
+#include <vector>
 
 class MQTTCloud {
 public:
-    MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &topic_sub, const std::string topic_pub, const std::string &ipaddress_, int port_);
+    MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &ipaddress_, int port_);
     ~MQTTCloud() = default;
 private:
     static void task_runner(void *params);
@@ -28,17 +29,15 @@ private:
     QueueHandle_t controller_q;
 
     IPStackPaho IP_stack;
-    std::string topic_s;
-    std::string topic_p;
     std::string ip_addr;
-    //const char *topic;
-    //const char *ip_addr;
     int port;
     MQTT::Client<IPStackPaho, Countdown, 1024> client;
     std::string receivedMsg;
+    std::vector<std::string> sub_topics;
+    std::vector<std::string> pub_topics;
 
     bool connect();
-    void publish(char *buf);
+    void publish(char *buf, char *topic);
     static void messageCallback(MQTT::MessageData &md);
     void handleIncomingMessage(const char *msg);
 

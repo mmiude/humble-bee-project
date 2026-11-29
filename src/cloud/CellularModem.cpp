@@ -43,7 +43,7 @@ int CellularModem::connectSocket(const char *hostname, int port) {
 }
 
 int CellularModem::disconnectSocket() {
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 5; i++) {
         if (exitTransparentMode()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
     }
     return -1;
@@ -135,7 +135,7 @@ bool CellularModem::exitTransparentMode() {
 
     while ((bytes = uart.read(buffer, sizeof(buffer) - 1, 1000))) {
         std::string response(buffer, buffer + bytes);
-        printf("Resposne: %s for command: %s\n", response.c_str(), "+++");
+        printf("Response: %s for command: %s\n", response.c_str(), "+++");
         if (response.find("OK") != std::string::npos) return true;
         if (response.find("ERROR") != std::string::npos) return false;
     }
