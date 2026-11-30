@@ -9,6 +9,7 @@
 #include "CellularModem.h"
 #include "SntpHelper.h"
 #include "JsonHandler.h"
+#include <charconv>
 
 MQTTCloud * MQTTCloud::instance = nullptr;
 
@@ -127,17 +128,21 @@ void MQTTCloud::messageCallback(MQTT::MessageData &md) {
     MQTT::Message &message = md.message;
 
     std::string topic{md.topicName.lenstring.data, static_cast<size_t>(md.topicName.lenstring.len)};
+    std::string payloadMsg(static_cast<char*>(message.payload), message.payloadlen);
 
     printf("Message arrived: topic: %s, qos %d, retained %d, dup %d, packet id %d\n", topic.c_str(),
            message.qos, message.retained, message.dup, message.id);
 
-    // TODO: check which topic the message is coming from if we need to receive other then scheduling events as well
-    std::string payloadMsg(static_cast<char*>(message.payload), message.payloadlen);
-    instance->handleIncomingMessage(payloadMsg.c_str());
+    if (topic == instance->sub_topics[0]) {
+        instance->handleIncomingSchedulingEvents(payloadMsg);
+    } else if (topic == instance->sub_topics[1]) {
+        instance->handleIncomingCommandEvent(payloadMsg);
+    } else if (topic == instance->sub_topics[2]) {
+        instance->handleIncomingIntervalEvent(payloadMsg);
+    } else printf("received msg from unknown topic.\n");
 }
 
-// TODO: if messages come from different topics -> implement dedicated incoming message handlers
-void MQTTCloud::handleIncomingMessage(const char *msg) {
+void MQTTCloud::handleIncomingSchedulingEvents(const std::string &msg) const {
 
     std::vector<scheduleEvents> events;
     controllerEvent data{};
@@ -153,11 +158,33 @@ void MQTTCloud::handleIncomingMessage(const char *msg) {
             if (xQueueSendToBack(controller_q, &data, 0) != pdTRUE) {
                 printf("[ERROR]: cloud_q full -> dropped scheduling event.\n");
             }
-            vTaskDelay(pdMS_TO_TICKS(20));
         }
         data = {.type = SystemEvent::ALL_EVENTS_RECEIVED, .time = 0};
         xQueueSendToBack(controller_q, &data, 0);
     } else printf("failed to parse json\n");
+}
+
+void MQTTCloud::handleIncomingCommandEvent(const std::string &msg) const {
+    // once we have more motors msg could include motor id
+    controllerEvent data = {.type = SystemEvent::CALIBRATE_SYSTEM, .id = 0};
+    xQueueSendToBack(controller_q, &data, 0);
+
+}
+
+void MQTTCloud::handleIncomingIntervalEvent(const std::string &msg) {
+    uint32_t start = 0;
+    uint32_t interval = 0;
+    printf("msg: %s\n", msg.c_str());
+
+    auto pos = msg.find(',');
+    if (pos != std::string::npos) {
+        auto ec_s = std::from_chars(msg.data(), msg.data() + pos, start);
+        auto ec_i = std::from_chars(msg.data() + pos + 1, msg.data() + msg.size(), interval);
+        if (ec_s.ec == std::errc() && ec_i.ec == std::errc()) {
+            controllerEvent data = {.type = SystemEvent::SET_INTERVAL, .sendData = {.start = start, .interval = interval}};
+            xQueueSendToBack(controller_q, &data, 0);
+        } else printf("[ERROR]: while parsing interval times.\n");
+    }
 }
 
 

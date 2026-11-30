@@ -11,6 +11,9 @@
 
 enum class SystemEvent {
     CALIBRATE_SYSTEM,
+    SET_INTERVAL,
+    SEND_DATA,
+    READ_SENSOR,
     RUN_NEXT_SCHEDULE_EVENT,
     COLLECTION_ON, // if we need to do this manually?
     COLLECTION_OFF, // if we need to do this manually?
@@ -36,12 +39,18 @@ struct calibrationId {
     uint8_t motorId;
 };
 
+struct intervalData {
+    uint32_t start;
+    uint32_t interval;
+};
+
 struct controllerEvent {
     SystemEvent type;
 
     union {
         uint32_t time;
         calibrationId id;
+        intervalData sendData;
     };
 };
 

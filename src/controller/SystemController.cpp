@@ -11,10 +11,11 @@
 SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCont, const uint8_t optoForkPin1, const uint8_t optoForkPin2, QueueHandle_t controller_q) :
 motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), controller_queue(controller_q){
     task_handle = nullptr;
+    dataSendingInterval = 0;
     xTaskCreate(SystemController::task_runner, "SYSTEM_CONTROLLER", 256, this, tskIDLE_PRIORITY + 2, &task_handle);
     timer_handle_s = xTimerCreate("SCHEDULING_TIMER", pdMS_TO_TICKS(1000), pdFALSE, this, SystemController::scheduling_timer_callback);
-    timer_handle_i = xTimerCreate("INTERVAL_TIMER", pdMS_TO_TICKS(1000), pdTRUE, this, SystemController::sending_interval_timer_callback);
-
+    timer_handle_i = xTimerCreate("INTERVAL_TIMER", pdMS_TO_TICKS(1000), pdFALSE, this, SystemController::sending_interval_timer_callback);
+    timer_handle_p = xTimerCreate("SENSOR_TIMER", pdMS_TO_TICKS(30000), pdTRUE, this, SystemController::sensor_poll_timer_callback);
 }
 
 void SystemController::scheduling_timer_callback(TimerHandle_t xTimer) {
@@ -24,7 +25,15 @@ void SystemController::scheduling_timer_callback(TimerHandle_t xTimer) {
 }
 
 void SystemController::sending_interval_timer_callback(TimerHandle_t xTimer) {
-    // for sending sensor data to cloud -> used also as a wake up event -> cloud sends all pending staff back once sensor data is received
+    auto instance = static_cast<SystemController*>(pvTimerGetTimerID(xTimer));
+    controllerEvent event = {.type = SystemEvent::SEND_DATA, .time = 0};
+    xQueueSendToBack(instance->controller_queue, &event, 0);
+}
+
+void SystemController::sensor_poll_timer_callback(TimerHandle_t xTimer) {
+    auto instance = static_cast<SystemController*>(pvTimerGetTimerID(xTimer));
+    controllerEvent event = {.type = SystemEvent::READ_SENSOR, .time = 0};
+    xQueueSendToBack(instance->controller_queue, &event, 0);
 }
 
 void SystemController::task_runner(void *params) {
@@ -36,10 +45,10 @@ void SystemController::run() {
 
     // check system info from nvs -> if scheduling data found -> check next event
     //motorController->calibrateEntranceDisk();
-    controllerEvent event;
+    controllerEvent event{};
 
     while (true) {
-        if (xQueueReceive(controller_queue, &event, pdMS_TO_TICKS(200000)) == pdPASS) { // timeout here defines how often we want to read the sensors
+        if (xQueueReceive(controller_queue, &event, portMAX_DELAY) == pdPASS) { // timeout here defines how often we want to read the sensors
             switch (event.type) {
                 case SystemEvent::COLLECTION_ON:
                     events.push_back(event);
@@ -58,15 +67,28 @@ void SystemController::run() {
                     break;
                 case SystemEvent::CALIBRATE_SYSTEM:
                     // calibrate motors according to the motor id
+                    printf("Calibrating system.\n");
+                    //motorController->calibrateEntranceDisk();
+                    break;
+                case SystemEvent::SET_INTERVAL:
+                    printf("setting new interval: %lu\n", event.sendData.interval);
+                    if (!setNewInterval(event.sendData.start)) printf("[ERROR]: failed to set new interval.");
+                    dataSendingInterval = event.sendData.interval;
+                    break;
+                case SystemEvent::SEND_DATA:
+                    // send sensor data to cloud -> maybe first we sent just the latest value
+                    xTimerChangePeriod(timer_handle_i, dataSendingInterval, 0);
+                    break;
+                case SystemEvent::READ_SENSOR:
+                    printf("reading sensors\n");
+                    // read co2 sensor
+                    // opto fork readings.
                     break;
                 default:
                     std::cout << "unknown event received by system controller." << std::endl;
                     break;
             }
         }
-        printf("\n ***** INFO ***** \n");
-        std::cout << "Total bee count: " << beeCounter.getTotalBeeCount() << " | Free entrance count: " << beeCounter.getFreeBeeCount() << " | Filter entrance count: " << beeCounter.getFilterBeeCount() << std::endl;
-        // read co2 sensor measurement value
     }
 }
 
@@ -106,4 +128,13 @@ void SystemController::deletePastEvents() {
         if (it->time < currentTime) it = events.erase(it);
         else ++it;
     }
+}
+
+bool SystemController::setNewInterval(uint32_t start_t) {
+    uint32_t currentTime = PicoClock::getUtcEpoch();
+    if (start_t <= currentTime) return false;
+    uint32_t timer_t = start_t - currentTime;
+    printf("setting up data sending timer to trigger: %lu\n", timer_t);
+    xTimerChangePeriod(timer_handle_i, timer_t, 0);
+    return true;
 }

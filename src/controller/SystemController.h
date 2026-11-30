@@ -22,6 +22,7 @@ public:
 private:
      static void scheduling_timer_callback(TimerHandle_t xTimer);
      static void sending_interval_timer_callback(TimerHandle_t xTimer);
+     static void sensor_poll_timer_callback(TimerHandle_t xTimer);
      static void task_runner(void *params);
      void run();
 
@@ -32,11 +33,14 @@ private:
      TaskHandle_t task_handle;
      TimerHandle_t timer_handle_s;
      TimerHandle_t timer_handle_i;
+     TimerHandle_t timer_handle_p;
 
      std::deque<controllerEvent> events;
+     uint32_t dataSendingInterval;
 
      void checkNextEvent();
      void deletePastEvents();
+     bool setNewInterval(uint32_t start_t);
 
 };
 

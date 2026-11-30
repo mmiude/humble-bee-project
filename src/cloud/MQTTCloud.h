@@ -39,7 +39,9 @@ private:
     bool connect();
     void publish(char *buf, char *topic);
     static void messageCallback(MQTT::MessageData &md);
-    void handleIncomingMessage(const char *msg);
+    void handleIncomingSchedulingEvents(const std::string &msg) const;
+    void handleIncomingCommandEvent(const std::string &msg) const;
+    void handleIncomingIntervalEvent(const std::string &msg);
 
 };
 
