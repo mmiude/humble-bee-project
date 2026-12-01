@@ -16,7 +16,7 @@
 
 class SystemController {
 public:
-     SystemController(std::shared_ptr<MotorUnitController> motorCont, uint8_t optoForkPin1, uint8_t optoForkPin2, QueueHandle_t controller_q);
+     SystemController(std::shared_ptr<MotorUnitController> motorCont, uint8_t optoForkPin1, uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q);
      ~SystemController() = default;
 
 private:
@@ -30,6 +30,7 @@ private:
      TrafficCounter beeCounter;
 
      QueueHandle_t controller_queue;
+     QueueHandle_t cloud_queue;
      TaskHandle_t task_handle;
      TimerHandle_t timer_handle_s;
      TimerHandle_t timer_handle_i;

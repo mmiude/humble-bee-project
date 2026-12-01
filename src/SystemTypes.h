@@ -79,8 +79,7 @@ struct wifiCredentials {
 
 struct sensorData {
     float co2;
-    int collectionTraffic;
-    int freeTraffic;
+    int traffic;
 };
 
 struct cloudEvent {

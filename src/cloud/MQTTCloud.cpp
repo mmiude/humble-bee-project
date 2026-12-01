@@ -16,9 +16,12 @@ MQTTCloud * MQTTCloud::instance = nullptr;
 MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), ip_addr(ipaddress_), port(port_),
 client(MQTT::Client<IPStackPaho, Countdown, 1024>(IP_stack)) {
     instance = this;
-    receivedMsg = {};
     sub_topics = {"humbleBee/schedule", "humbleBee/command", "humbleBee/config/reporting"};
     pub_topics = {"humbleBee/co2", "humbleBee/bees", "humbleBee/ack"};
+
+    latestScheduleReceived = false;
+    latestIntervalReceived = false;
+
     xTaskCreate(MQTTCloud::task_runner, "MQTT_CLOUD", 256 * 8, this, tskIDLE_PRIORITY + 2, &task_handle);
 }
 
@@ -30,7 +33,7 @@ void MQTTCloud::task_runner(void *params) {
 void MQTTCloud::run() {
 
     cloudEvent data{};
-    xQueueReceive(cloud_q, &data, portMAX_DELAY);
+    xQueueReceive(cloud_q, &data, portMAX_DELAY); // we wait command from shell -> maybe we wait with delay and if no command set's default connection type?
     // first set the transport method: wifi / 4G module -> atm only wifi available
     if (data.type == SystemEvent::WIFI_CREDENTIALS) { // Wi-Fi does not work if domain name is passed instead of ip address atm
         std::shared_ptr<ITransport> transport = std::make_shared<WiFi>(data.credentials.ssid, data.credentials.pwd);
@@ -41,35 +44,31 @@ void MQTTCloud::run() {
         std::shared_ptr<ITransport> transport = std::make_shared<CellularModem>(1, 4, 5, 115200);
         IP_stack.setTransport(transport);
     }
-    // connect network, sync pico clock and connect MQTT broker
-    if (int rc = IP_stack.connectNetwork(); rc == 0) {
-        printf("synch pico's RTC clock\n");
-        IP_stack.syncTime();
-        printf("trying to connect MQTT broker\n");
-        if (!connect()) {
-            printf("[ERROR]: Unable to connect to MQTT broker.\n");
-            IP_stack.disconnect();
-            IP_stack.disconnectNetwork();
-        }
-    }
 
-    // once scheduling events have been read -> disconnect mqtt, socket and network connection
+    init();
 
     while (true) {
-        if (xQueueReceive(cloud_q, &data, pdMS_TO_TICKS(200)) == pdTRUE) { // we could block here with portMAX_DELAY until next wake up event is received
-            // once waken up -> send sensor data to cloud -> read scheduling events -> once confirmed -> back to sleep
-            if (data.type == SystemEvent::GET_TIME) {
-                char test[] = "OK";
-                publish(test, pub_topics[2].data());
-            }
-            if (data.type == SystemEvent::DISCONNECT) {
-                if (int rc = IP_stack.disconnect(); rc == 0) {
-                    if (rc = IP_stack.disconnectNetwork(); rc == 0) printf("successfully disconnected tcp socket and network.\n");
+
+        xQueueReceive(cloud_q, &data, portMAX_DELAY);
+        if (IP_stack.connectNetwork() == 0) {
+            if (connect()) {
+                if (data.type == SystemEvent::SEND_DATA) {
+                    char buf_co2[16];
+                    std::snprintf(buf_co2, sizeof(buf_co2), "%.2f", data.sensor.co2);
+                    publish(buf_co2, pub_topics[0].data());
+                    char buf_t[16];
+                    std::snprintf(buf_t, sizeof(buf_t), "%d", data.sensor.traffic);
+                    publish(buf_t, pub_topics[1].data());
                 }
-                else printf("error while disconnecting :(\n");
+                while (!latestScheduleReceived || !latestIntervalReceived || !latestCommandsReceived) {
+                    client.yield(50);
+                }
+                client.disconnect();
+                if (IP_stack.disconnect() != 0) printf("[ERROR]: unable to disconnect socket\n");
             }
+            if (IP_stack.disconnectNetwork() != 0) printf("[ERROR]. unable to disconnect network\n");
+            else printf("connection closed. back to sleep.\n");
         }
-        client.yield(2); // we call this inside a small loop and stop once scheduling events have been received
     }
 }
 
@@ -107,7 +106,27 @@ bool MQTTCloud::connect() {
     return false;
 }
 
-void MQTTCloud::publish(char *buf, char *topic) {
+bool MQTTCloud::init() {
+    if (IP_stack.connectNetwork() != 0) return false;
+    IP_stack.syncTime(); // sync Pico's RTC clock
+    if (connect()) {
+        publish("BOOT", pub_topics[2].data());
+        while (!latestScheduleReceived || !latestIntervalReceived) { // here some indicator when all data is received so we exit the yield loop -> needs back up timer
+            client.yield(20);
+        }
+        client.disconnect();
+        vTaskDelay(pdMS_TO_TICKS(500));
+        IP_stack.disconnect();
+        IP_stack.disconnectNetwork();
+        latestScheduleReceived = false;
+        latestIntervalReceived = false;
+        return true;
+    }
+    IP_stack.disconnectNetwork();
+    return false;
+}
+
+void MQTTCloud::publish(const char *buf, const char *topic) {
     int rc = 0;
     if (!client.isConnected()) {
         printf("not connected\n");
@@ -116,7 +135,7 @@ void MQTTCloud::publish(char *buf, char *topic) {
     MQTT::Message message{};
     message.retained = false;
     message.dup = false;
-    message.payload = buf;
+    message.payload = const_cast<char*>(buf);
     message.payloadlen = strlen(buf);
     message.qos = MQTT::QOS0;
 
@@ -142,7 +161,7 @@ void MQTTCloud::messageCallback(MQTT::MessageData &md) {
     } else printf("received msg from unknown topic.\n");
 }
 
-void MQTTCloud::handleIncomingSchedulingEvents(const std::string &msg) const {
+void MQTTCloud::handleIncomingSchedulingEvents(const std::string &msg) {
 
     std::vector<scheduleEvents> events;
     controllerEvent data{};
@@ -161,14 +180,16 @@ void MQTTCloud::handleIncomingSchedulingEvents(const std::string &msg) const {
         }
         data = {.type = SystemEvent::ALL_EVENTS_RECEIVED, .time = 0};
         xQueueSendToBack(controller_q, &data, 0);
+        latestScheduleReceived = true;
+        publish("OK", pub_topics[2].data());
     } else printf("failed to parse json\n");
 }
 
-void MQTTCloud::handleIncomingCommandEvent(const std::string &msg) const {
+void MQTTCloud::handleIncomingCommandEvent(const std::string &msg) {
     // once we have more motors msg could include motor id
     controllerEvent data = {.type = SystemEvent::CALIBRATE_SYSTEM, .id = 0};
     xQueueSendToBack(controller_q, &data, 0);
-
+    latestCommandsReceived = true;
 }
 
 void MQTTCloud::handleIncomingIntervalEvent(const std::string &msg) {
@@ -183,6 +204,7 @@ void MQTTCloud::handleIncomingIntervalEvent(const std::string &msg) {
         if (ec_s.ec == std::errc() && ec_i.ec == std::errc()) {
             controllerEvent data = {.type = SystemEvent::SET_INTERVAL, .sendData = {.start = start, .interval = interval}};
             xQueueSendToBack(controller_q, &data, 0);
+            latestIntervalReceived = true;
         } else printf("[ERROR]: while parsing interval times.\n");
     }
 }

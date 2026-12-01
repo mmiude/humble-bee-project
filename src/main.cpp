@@ -60,11 +60,11 @@ int main()
         .optoForkPin = 19
     };
 
-    QueueHandle_t controller_queue = xQueueCreate(5, sizeof(controllerEvent));
-    QueueHandle_t cloud_queue = xQueueCreate(3, sizeof(cloudEvent));
+    QueueHandle_t controller_queue = xQueueCreate(10, sizeof(controllerEvent));
+    QueueHandle_t cloud_queue = xQueueCreate(10, sizeof(cloudEvent));
 
     static auto motorController = std::make_shared<MotorUnitController>(entranceDiskPins, samplingCompartmentPins, 6, 108);
-    static SystemController mainController(motorController, 18, 17, controller_queue);
+    static SystemController mainController(motorController, 18, 17, controller_queue, cloud_queue);
     static Shell shell(controller_queue, cloud_queue);
     static MQTTCloud cloud(controller_queue, cloud_queue, "broker.hivemq.com", 	8883);
 

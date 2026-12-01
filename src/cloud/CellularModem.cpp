@@ -43,10 +43,11 @@ int CellularModem::connectSocket(const char *hostname, int port) {
 }
 
 int CellularModem::disconnectSocket() {
-    for (int i = 0; i < 5; i++) {
-        if (exitTransparentMode()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
-    }
-    return -1;
+    if (!sendAtCommand("AT", "OK", 200)) { // check if we are still in data mode -> Paho seems to be disconnecting tcp socket which ends transparent mode as well? 
+        for (int i = 0; i < 5; i++) {
+            if (exitTransparentMode()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
+        }
+    } return 0;
 }
 
 int CellularModem::read(unsigned char *buffer, int len, int timeout) {
@@ -67,7 +68,7 @@ bool CellularModem::sendAtCommand(const std::string& cmd, const std::string &exp
 
     while ((bytes = uart.read(buffer, sizeof(buffer) - 1, timeout_ms))) {
         std::string response(buffer, buffer + bytes);
-        printf("Resposne: %s for command: %s\n", response.c_str(), cmd.c_str());
+        printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
         if (response.find(expected) != std::string::npos) return true;
         if (response.find("ERROR") != std::string::npos) return false;
     }

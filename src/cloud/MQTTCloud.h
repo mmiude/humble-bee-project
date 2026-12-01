@@ -32,16 +32,21 @@ private:
     std::string ip_addr;
     int port;
     MQTT::Client<IPStackPaho, Countdown, 1024> client;
-    std::string receivedMsg;
     std::vector<std::string> sub_topics;
     std::vector<std::string> pub_topics;
 
+    bool latestScheduleReceived;
+    bool latestIntervalReceived;
+    bool latestCommandsReceived;
+
     bool connect();
-    void publish(char *buf, char *topic);
+    bool init();
+    void publish(const char *buf, const char *topic);
     static void messageCallback(MQTT::MessageData &md);
-    void handleIncomingSchedulingEvents(const std::string &msg) const;
-    void handleIncomingCommandEvent(const std::string &msg) const;
+    void handleIncomingSchedulingEvents(const std::string &msg);
+    void handleIncomingCommandEvent(const std::string &msg);
     void handleIncomingIntervalEvent(const std::string &msg);
+
 
 };
 

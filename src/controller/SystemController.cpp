@@ -8,8 +8,8 @@
 #include <utility>
 #include "PicoClock.h"
 
-SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCont, const uint8_t optoForkPin1, const uint8_t optoForkPin2, QueueHandle_t controller_q) :
-motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), controller_queue(controller_q){
+SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCont, const uint8_t optoForkPin1, const uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q) :
+motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), controller_queue(controller_q), cloud_queue(cloud_q){
     task_handle = nullptr;
     dataSendingInterval = 0;
     xTaskCreate(SystemController::task_runner, "SYSTEM_CONTROLLER", 256, this, tskIDLE_PRIORITY + 2, &task_handle);
@@ -43,9 +43,10 @@ void SystemController::task_runner(void *params) {
 
 void SystemController::run() {
 
-    // check system info from nvs -> if scheduling data found -> check next event
+    //check system info from nvs -> if scheduling data found -> check next event
     //motorController->calibrateEntranceDisk();
     controllerEvent event{};
+    cloudEvent data{};
 
     while (true) {
         if (xQueueReceive(controller_queue, &event, portMAX_DELAY) == pdPASS) { // timeout here defines how often we want to read the sensors
@@ -68,7 +69,7 @@ void SystemController::run() {
                 case SystemEvent::CALIBRATE_SYSTEM:
                     // calibrate motors according to the motor id
                     printf("Calibrating system.\n");
-                    //motorController->calibrateEntranceDisk();
+                    // motorController->calibrateEntranceDisk();
                     break;
                 case SystemEvent::SET_INTERVAL:
                     printf("setting new interval: %lu\n", event.sendData.interval);
@@ -76,13 +77,13 @@ void SystemController::run() {
                     dataSendingInterval = event.sendData.interval;
                     break;
                 case SystemEvent::SEND_DATA:
-                    // send sensor data to cloud -> maybe first we sent just the latest value
+                    data = {.type = SystemEvent::SENSOR_DATA, .sensor = {.co2 = 0, .traffic = beeCounter.getTotalBeeCount()}};
+                    xQueueSendToBack(cloud_queue, &data, 0);
                     xTimerChangePeriod(timer_handle_i, dataSendingInterval, 0);
                     break;
                 case SystemEvent::READ_SENSOR:
                     printf("reading sensors\n");
                     // read co2 sensor
-                    // opto fork readings.
                     break;
                 default:
                     std::cout << "unknown event received by system controller." << std::endl;
