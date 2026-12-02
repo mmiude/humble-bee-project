@@ -11,10 +11,9 @@
 SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCont, const uint8_t optoForkPin1, const uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q) :
 motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), controller_queue(controller_q), cloud_queue(cloud_q){
     task_handle = nullptr;
-    dataSendingInterval = 0;
     xTaskCreate(SystemController::task_runner, "SYSTEM_CONTROLLER", 256, this, tskIDLE_PRIORITY + 2, &task_handle);
     timer_handle_s = xTimerCreate("SCHEDULING_TIMER", pdMS_TO_TICKS(1000), pdFALSE, this, SystemController::scheduling_timer_callback);
-    timer_handle_i = xTimerCreate("INTERVAL_TIMER", pdMS_TO_TICKS(1000), pdFALSE, this, SystemController::sending_interval_timer_callback);
+    timer_handle_i = xTimerCreate("INTERVAL_TIMER", pdMS_TO_TICKS(1000), pdTRUE, this, SystemController::sending_interval_timer_callback);
     timer_handle_p = xTimerCreate("SENSOR_TIMER", pdMS_TO_TICKS(30000), pdTRUE, this, SystemController::sensor_poll_timer_callback);
 }
 
@@ -62,7 +61,11 @@ void SystemController::run() {
                     printf("received all events.\n");
                     std::ranges::sort(events, [] (const controllerEvent &a, const controllerEvent &b) {return a.time < b.time;});
                     deletePastEvents();
-                    checkNextEvent();
+                    if (xTimerIsTimerActive(timer_handle_s) == pdFALSE) checkNextEvent(); // only check next event if timer is NOT active
+                    break;
+                case SystemEvent::DELETE_ALL_EVENTS:
+                    events.clear();
+                    printf("deleted all events from queue. size: %d\n", events.size());
                     break;
                 case SystemEvent::RUN_NEXT_SCHEDULE_EVENT:
                     checkNextEvent();
@@ -73,15 +76,14 @@ void SystemController::run() {
                     // motorController->calibrateEntranceDisk();
                     break;
                 case SystemEvent::SET_INTERVAL:
-                    printf("setting new interval: %lu\n", event.sendData.interval);
-                    if (!setNewInterval(event.sendData.start)) printf("[ERROR]: failed to set new interval."); // here we would change the auto reload timer time once
-                    dataSendingInterval = event.sendData.interval * 1000;
+                    printf("setting new sending interval: %lu\n", event.time);
+                    xTimerChangePeriod(timer_handle_i, pdMS_TO_TICKS(event.time * 1000), 0); // changes the sending interval and starts interval timer
                     break;
                 case SystemEvent::SEND_DATA:
-                    data = {.type = SystemEvent::SENSOR_DATA, .sensor = {.co2 = 0, .traffic = beeCounter.getTotalBeeCount()}};
+                    // we could just read sensors here for the first version...
+                    data = {.type = SystemEvent::SENSOR_DATA, .sensor = {.co2 = 0.0, .traffic = beeCounter.getTotalBeeCount()}};
                     printf("sending data from controller to cloud\n");
                     xQueueSendToBack(cloud_queue, &data, 0);
-                    xTimerChangePeriod(timer_handle_i, pdMS_TO_TICKS(dataSendingInterval), 0); // if only one interval we don't need this
                     break;
                 case SystemEvent::READ_SENSOR:
                     printf("reading sensors\n");
@@ -133,11 +135,3 @@ void SystemController::deletePastEvents() {
     }
 }
 
-bool SystemController::setNewInterval(uint32_t start_t) {
-    uint32_t currentTime = PicoClock::getUtcEpoch();
-    if (start_t <= currentTime) return false;
-    uint32_t timer_t = (start_t - currentTime) * 1000;
-    printf("setting up data sending timer to trigger: %lu\n", timer_t);
-    xTimerChangePeriod(timer_handle_i, timer_t, 0);
-    return true;
-}

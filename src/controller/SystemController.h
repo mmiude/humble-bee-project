@@ -37,12 +37,9 @@ private:
      TimerHandle_t timer_handle_p;
 
      std::deque<controllerEvent> events;
-     uint32_t dataSendingInterval;
 
      void checkNextEvent();
      void deletePastEvents();
-     bool setNewInterval(uint32_t start_t);
-
 };
 
 

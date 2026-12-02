@@ -57,17 +57,20 @@ void MQTTCloud::run() {
         printf("received event from cloud q: %d\n", data.type);
         if (IP_stack.connectNetwork() == 0) {
             if (connect()) {
-                if (data.type == SystemEvent::SEND_DATA) {
-                    char buf_co2[16];
+                char buf_co2[16];
+                char buf_t[16];
+                if (data.type == SystemEvent::SENSOR_DATA) {
                     std::snprintf(buf_co2, sizeof(buf_co2), "%.2f", data.sensor.co2);
-                    publish(buf_co2, pub_topics[0].data());
-                    char buf_t[16];
                     std::snprintf(buf_t, sizeof(buf_t), "%d", data.sensor.traffic);
+
+                    publish(buf_co2, pub_topics[0].data());
                     publish(buf_t, pub_topics[1].data());
                 }
+                printf("entering yielding loop.\n");
                 while (!latestScheduleReceived || !latestIntervalReceived || !latestCommandsReceived) {
                     client.yield(50);
                 }
+
                 client.disconnect();
                 vTaskDelay(pdMS_TO_TICKS(500));
                 if (IP_stack.disconnect() != 0) printf("[ERROR]: unable to disconnect socket\n");
@@ -172,7 +175,11 @@ void MQTTCloud::handleIncomingSchedulingEvents(const std::string &msg) {
     std::vector<scheduleEvents> events;
     controllerEvent data{};
 
-    if (JsonHandler::parseScheduleEvents(msg, events)) {
+    if (msg == "[]") {
+        data = {.type = SystemEvent::DELETE_ALL_EVENTS, .time = 0};
+        xQueueSendToBack(controller_q, &data, 0);
+    }
+    else if (JsonHandler::parseScheduleEvents(msg, events)) {
         for (auto &e : events) {
             printf("event: %lu - %lu\n", e.start, e.end);
             data = {.type = SystemEvent::COLLECTION_ON, .time = e.start};
@@ -188,7 +195,7 @@ void MQTTCloud::handleIncomingSchedulingEvents(const std::string &msg) {
         xQueueSendToBack(controller_q, &data, 0);
         latestScheduleReceived = true;
         publish("OK", pub_topics[2].data());
-    } else printf("failed to parse json\n");
+    } else printf("Failed to parse json. No scheduling events sent.\n");
 }
 
 void MQTTCloud::handleIncomingCommandEvent(const std::string &msg) {
@@ -199,19 +206,18 @@ void MQTTCloud::handleIncomingCommandEvent(const std::string &msg) {
 }
 
 void MQTTCloud::handleIncomingIntervalEvent(const std::string &msg) {
-    uint32_t start = 0;
     uint32_t interval = 0;
     printf("msg: %s\n", msg.c_str());
 
-    auto pos = msg.find(',');
-    if (pos != std::string::npos) {
-        auto ec_s = std::from_chars(msg.data(), msg.data() + pos, start);
-        auto ec_i = std::from_chars(msg.data() + pos + 1, msg.data() + msg.size(), interval);
-        if (ec_s.ec == std::errc() && ec_i.ec == std::errc()) {
-            controllerEvent data = {.type = SystemEvent::SET_INTERVAL, .sendData = {.start = start, .interval = interval}};
-            xQueueSendToBack(controller_q, &data, 0);
-            latestIntervalReceived = true;
-        } else printf("[ERROR]: while parsing interval times.\n");
+    auto ec = std::from_chars(msg.data(), msg.data() + msg.size(), interval);
+    if (ec.ec == std::errc()) {
+        controllerEvent data = {.type = SystemEvent::SET_INTERVAL, .time = interval};
+        xQueueSendToBack(controller_q, &data, 0);
+        latestIntervalReceived = true;
+    } else {
+        printf("[ERROR]: while parsing interval time.\n");
+        controllerEvent data = {.type = SystemEvent::SET_INTERVAL, .time = 900}; // send default interval 15min if nothing received during boot from the server
+        xQueueSendToBack(controller_q, &data, 0);
     }
 }
 

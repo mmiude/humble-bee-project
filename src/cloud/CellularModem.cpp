@@ -48,7 +48,7 @@ int CellularModem::disconnectSocket() {
             if (exitTransparentMode()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
         }
     }
-    if (isSocketOpen()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1;
+    // if (isSocketOpen()) return sendAtCommand("AT+CCHCLOSE=0", "OK", 5000) ? 0 : -1; let's think about this later on...
     return 0;
 }
 

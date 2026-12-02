@@ -18,6 +18,7 @@ enum class SystemEvent {
     COLLECTION_ON, // if we need to do this manually?
     COLLECTION_OFF, // if we need to do this manually?
     ALL_EVENTS_RECEIVED,
+    DELETE_ALL_EVENTS,
 
     WIFI_CREDENTIALS,
     CELLULAR_MODULE,
@@ -39,10 +40,6 @@ struct calibrationId {
     uint8_t motorId;
 };
 
-struct intervalData {
-    uint32_t start;
-    uint32_t interval;
-};
 
 struct controllerEvent {
     SystemEvent type;
@@ -50,7 +47,6 @@ struct controllerEvent {
     union {
         uint32_t time;
         calibrationId id;
-        intervalData sendData;
     };
 };
 
