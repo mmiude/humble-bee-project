@@ -115,7 +115,7 @@ void Shell::getCurrentPicoTime() {
     }
 }
 
-void Shell::addSchedule() { // TODO: modify scheduling event sending one by one as in cloud side
+void Shell::addSchedule() {
     std::vector<scheduleEvents> added_events;
     std::string line{};
 

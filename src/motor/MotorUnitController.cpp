@@ -43,6 +43,10 @@ bool MotorUnitController::calibrateSamplingCompartment() {
     return false;
 }
 
+bool MotorUnitController::motorsCalibrated() const {
+    return entranceDisk.isCalibrated();
+}
+
 void MotorUnitController::setPollenCollectionOn(const bool collectionOn) {
     if (currentEntranceMode == EntranceMode::Unknown) std::cout << "Unknown entrance disk mode. Please calibrate first." << std::endl;
 

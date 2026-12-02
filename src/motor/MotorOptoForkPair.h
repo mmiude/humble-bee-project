@@ -18,6 +18,7 @@ public:
     bool calibrate();
     void move(int steps, bool dirClockWise);
     int getTotalStepCount() const;
+    bool isCalibrated() const;
 
 private:
     StepperMotor motor;

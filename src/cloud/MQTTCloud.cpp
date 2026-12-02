@@ -16,11 +16,13 @@ MQTTCloud * MQTTCloud::instance = nullptr;
 MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), ip_addr(ipaddress_), port(port_),
 client(MQTT::Client<IPStackPaho, Countdown, 1024>(IP_stack)) {
     instance = this;
+
     sub_topics = {"humbleBee/schedule", "humbleBee/command", "humbleBee/config/reporting"};
     pub_topics = {"humbleBee/co2", "humbleBee/bees", "humbleBee/ack"};
 
     latestScheduleReceived = false;
     latestIntervalReceived = false;
+    latestCommandsReceived = false;
 
     xTaskCreate(MQTTCloud::task_runner, "MQTT_CLOUD", 256 * 8, this, tskIDLE_PRIORITY + 2, &task_handle);
 }
@@ -45,11 +47,14 @@ void MQTTCloud::run() {
         IP_stack.setTransport(transport);
     }
 
-    init();
+    init(); // let's see if this is needed?? -> now server knows when devices has booted -> fetches the latest scheduling and interval info
+    // should we send scheduling events and interval after calibration is done?
+    // first make this logic work with boot message -> after think about calibration process
 
     while (true) {
 
         xQueueReceive(cloud_q, &data, portMAX_DELAY);
+        printf("received event from cloud q: %d\n", data.type);
         if (IP_stack.connectNetwork() == 0) {
             if (connect()) {
                 if (data.type == SystemEvent::SEND_DATA) {
@@ -64,6 +69,7 @@ void MQTTCloud::run() {
                     client.yield(50);
                 }
                 client.disconnect();
+                vTaskDelay(pdMS_TO_TICKS(500));
                 if (IP_stack.disconnect() != 0) printf("[ERROR]: unable to disconnect socket\n");
             }
             if (IP_stack.disconnectNetwork() != 0) printf("[ERROR]. unable to disconnect network\n");
@@ -75,7 +81,7 @@ void MQTTCloud::run() {
 bool MQTTCloud::connect() {
 
     int rc = IP_stack.connect(ip_addr.c_str(), port);;
-    for (int i = 0; rc != 0 && i < 3; i++) { // we try tcp connection five times
+    for (int i = 0; rc != 0 && i < 3; i++) { // we try tcp connection three times
         rc = IP_stack.connect(ip_addr.c_str(), port);
         printf("rc from TCP connect is %d\n", rc);
     }
@@ -84,7 +90,7 @@ bool MQTTCloud::connect() {
     printf("MQTT connecting\n");
     MQTTPacket_connectData data = MQTTPacket_connectData_initializer;
     data.MQTTVersion = 4;
-    data.clientID.cstring = (char *) "miia123";
+    data.clientID.cstring = const_cast<char*>("miia123");
     rc = client.connect(data);
 
     for (int i = 0; i < 3 && rc != 0; i++) {

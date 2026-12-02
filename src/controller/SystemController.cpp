@@ -44,6 +44,7 @@ void SystemController::task_runner(void *params) {
 void SystemController::run() {
 
     //check system info from nvs -> if scheduling data found -> check next event
+    //check if calibration is needed -> if not calibrated -> calibrate -> after calibration is done send notification to cloud
     //motorController->calibrateEntranceDisk();
     controllerEvent event{};
     cloudEvent data{};
@@ -73,13 +74,14 @@ void SystemController::run() {
                     break;
                 case SystemEvent::SET_INTERVAL:
                     printf("setting new interval: %lu\n", event.sendData.interval);
-                    if (!setNewInterval(event.sendData.start)) printf("[ERROR]: failed to set new interval.");
-                    dataSendingInterval = event.sendData.interval;
+                    if (!setNewInterval(event.sendData.start)) printf("[ERROR]: failed to set new interval."); // here we would change the auto reload timer time once
+                    dataSendingInterval = event.sendData.interval * 1000;
                     break;
                 case SystemEvent::SEND_DATA:
                     data = {.type = SystemEvent::SENSOR_DATA, .sensor = {.co2 = 0, .traffic = beeCounter.getTotalBeeCount()}};
+                    printf("sending data from controller to cloud\n");
                     xQueueSendToBack(cloud_queue, &data, 0);
-                    xTimerChangePeriod(timer_handle_i, dataSendingInterval, 0);
+                    xTimerChangePeriod(timer_handle_i, pdMS_TO_TICKS(dataSendingInterval), 0); // if only one interval we don't need this
                     break;
                 case SystemEvent::READ_SENSOR:
                     printf("reading sensors\n");
@@ -134,7 +136,7 @@ void SystemController::deletePastEvents() {
 bool SystemController::setNewInterval(uint32_t start_t) {
     uint32_t currentTime = PicoClock::getUtcEpoch();
     if (start_t <= currentTime) return false;
-    uint32_t timer_t = start_t - currentTime;
+    uint32_t timer_t = (start_t - currentTime) * 1000;
     printf("setting up data sending timer to trigger: %lu\n", timer_t);
     xTimerChangePeriod(timer_handle_i, timer_t, 0);
     return true;
