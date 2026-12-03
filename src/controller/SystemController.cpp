@@ -51,12 +51,18 @@ void SystemController::run() {
     while (true) {
         if (xQueueReceive(controller_queue, &event, portMAX_DELAY) == pdPASS) { // timeout here defines how often we want to read the sensors
             switch (event.type) {
-                case SystemEvent::COLLECTION_ON:
-                    events.push_back(event);
+                case SystemEvent::COLLECTION_ON: { // TODO: test first if this duplicage check works -> if yes move into method
+                    auto it = std::ranges::find_if(events, [event] (const controllerEvent e) {return event.type == e.type && event.time == e.time;});
+                    if (it != events.end()) printf("Duplicate event received.\n");
+                    else events.push_back(event);
                     break;
-                case SystemEvent::COLLECTION_OFF:
-                    events.push_back(event);
+                }
+                case SystemEvent::COLLECTION_OFF: {
+                    auto it = std::ranges::find_if(events, [event] (const controllerEvent e) {return event.type == e.type && event.time == e.time;});
+                    if (it != events.end()) printf("Duplicate event received.\n");
+                    else events.push_back(event);
                     break;
+                }
                 case SystemEvent::ALL_EVENTS_RECEIVED:
                     printf("received all events.\n");
                     std::ranges::sort(events, [] (const controllerEvent &a, const controllerEvent &b) {return a.time < b.time;});
@@ -66,6 +72,7 @@ void SystemController::run() {
                 case SystemEvent::DELETE_ALL_EVENTS:
                     events.clear();
                     printf("deleted all events from queue. size: %d\n", events.size());
+                    xTimerStop(timer_handle_s, 0); // stop timer if all events are deleted -> will be restarted after new events have arrived
                     break;
                 case SystemEvent::RUN_NEXT_SCHEDULE_EVENT:
                     checkNextEvent();
@@ -120,7 +127,7 @@ void SystemController::checkNextEvent() {
                 xTimerChangePeriod(timer_handle_s, pdMS_TO_TICKS(timer_t), 0);
             }
         }
-        else printf("undefined event type.\n");
+        else printf("past event type.\n");
         events.pop_front();
     }
     printf("events left: %d\n", events.size());

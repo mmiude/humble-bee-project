@@ -15,10 +15,17 @@
 #include "task.h"
 #include <vector>
 
+#include "event_groups.h"
+
 class MQTTCloud {
 public:
     MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &ipaddress_, int port_);
     ~MQTTCloud() = default;
+
+    static constexpr uint32_t RECEIVED_SCHEDULE_BIT = (1 << 0);
+    static constexpr uint32_t RECEIVED_INTERVAL_BIT = (1 << 1);
+    static constexpr uint32_t RECEIVED_COMMAND_BIT = (1 << 2);
+
 private:
     static void task_runner(void *params);
     void run();
@@ -34,6 +41,8 @@ private:
     MQTT::Client<IPStackPaho, Countdown, 1024> client;
     std::vector<std::string> sub_topics;
     std::vector<std::string> pub_topics;
+
+    EventGroupHandle_t event_group;
 
     bool latestScheduleReceived;
     bool latestIntervalReceived;

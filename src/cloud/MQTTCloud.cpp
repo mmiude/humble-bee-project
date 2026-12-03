@@ -20,7 +20,9 @@ client(MQTT::Client<IPStackPaho, Countdown, 1024>(IP_stack)) {
     sub_topics = {"humbleBee/schedule", "humbleBee/command", "humbleBee/config/reporting"};
     pub_topics = {"humbleBee/co2", "humbleBee/bees", "humbleBee/ack"};
 
-    latestScheduleReceived = false;
+    event_group = xEventGroupCreate();
+
+    latestScheduleReceived = false; // TODO: change these to event bits -> we can wait with timeout different events and exit the loop accordingly...
     latestIntervalReceived = false;
     latestCommandsReceived = false;
 
@@ -66,14 +68,18 @@ void MQTTCloud::run() {
                     publish(buf_co2, pub_topics[0].data());
                     publish(buf_t, pub_topics[1].data());
                 }
-                printf("entering yielding loop.\n");
-                while (!latestScheduleReceived || !latestIntervalReceived || !latestCommandsReceived) {
-                    client.yield(50);
-                }
 
+                TickType_t start_t = xTaskGetTickCount();
+
+                while ((xTaskGetTickCount() - start_t) < pdMS_TO_TICKS(5000)) { // we wait messages to arrive max 5 seconds
+                    client.yield(10);
+                    EventBits_t bits = xEventGroupWaitBits(event_group, RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT | RECEIVED_COMMAND_BIT, pdTRUE, pdTRUE, 10);
+                    if ((bits & (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT)) == (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT)) break;
+                }
                 client.disconnect();
                 vTaskDelay(pdMS_TO_TICKS(500));
                 if (IP_stack.disconnect() != 0) printf("[ERROR]: unable to disconnect socket\n");
+
             }
             if (IP_stack.disconnectNetwork() != 0) printf("[ERROR]. unable to disconnect network\n");
             else printf("connection closed. back to sleep.\n");
@@ -120,15 +126,18 @@ bool MQTTCloud::init() {
     IP_stack.syncTime(); // sync Pico's RTC clock
     if (connect()) {
         publish("BOOT", pub_topics[2].data());
-        while (!latestScheduleReceived || !latestIntervalReceived) { // here some indicator when all data is received so we exit the yield loop -> needs back up timer
-            client.yield(20);
+
+        TickType_t start_t = xTaskGetTickCount();
+
+        while ((xTaskGetTickCount() - start_t) < pdMS_TO_TICKS(5000)) { // we wait messages to arrive max 5 seconds
+            client.yield(10);
+            EventBits_t bits = xEventGroupWaitBits(event_group, RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT, pdTRUE, pdTRUE, 10);
+            if ((bits & (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT)) == (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT)) break;
         }
         client.disconnect();
         vTaskDelay(pdMS_TO_TICKS(500));
         IP_stack.disconnect();
         IP_stack.disconnectNetwork();
-        latestScheduleReceived = false;
-        latestIntervalReceived = false;
         return true;
     }
     IP_stack.disconnectNetwork();
@@ -179,6 +188,7 @@ void MQTTCloud::handleIncomingSchedulingEvents(const std::string &msg) {
         data = {.type = SystemEvent::DELETE_ALL_EVENTS, .time = 0};
         xQueueSendToBack(controller_q, &data, 0);
     }
+
     else if (JsonHandler::parseScheduleEvents(msg, events)) {
         for (auto &e : events) {
             printf("event: %lu - %lu\n", e.start, e.end);
@@ -193,16 +203,16 @@ void MQTTCloud::handleIncomingSchedulingEvents(const std::string &msg) {
         }
         data = {.type = SystemEvent::ALL_EVENTS_RECEIVED, .time = 0};
         xQueueSendToBack(controller_q, &data, 0);
-        latestScheduleReceived = true;
         publish("OK", pub_topics[2].data());
     } else printf("Failed to parse json. No scheduling events sent.\n");
+    xEventGroupSetBits(event_group, RECEIVED_SCHEDULE_BIT);
 }
 
 void MQTTCloud::handleIncomingCommandEvent(const std::string &msg) {
     // once we have more motors msg could include motor id
     controllerEvent data = {.type = SystemEvent::CALIBRATE_SYSTEM, .id = 0};
     xQueueSendToBack(controller_q, &data, 0);
-    latestCommandsReceived = true;
+    xEventGroupSetBits(event_group, RECEIVED_COMMAND_BIT);
 }
 
 void MQTTCloud::handleIncomingIntervalEvent(const std::string &msg) {
@@ -213,12 +223,12 @@ void MQTTCloud::handleIncomingIntervalEvent(const std::string &msg) {
     if (ec.ec == std::errc()) {
         controllerEvent data = {.type = SystemEvent::SET_INTERVAL, .time = interval};
         xQueueSendToBack(controller_q, &data, 0);
-        latestIntervalReceived = true;
     } else {
         printf("[ERROR]: while parsing interval time.\n");
         controllerEvent data = {.type = SystemEvent::SET_INTERVAL, .time = 900}; // send default interval 15min if nothing received during boot from the server
         xQueueSendToBack(controller_q, &data, 0);
     }
+    xEventGroupSetBits(event_group, RECEIVED_INTERVAL_BIT);
 }
 
 

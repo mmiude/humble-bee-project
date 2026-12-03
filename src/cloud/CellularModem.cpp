@@ -71,8 +71,8 @@ bool CellularModem::sendAtCommand(const std::string& cmd, const std::string &exp
     while ((bytes = uart.read(buffer, sizeof(buffer) - 1, timeout_ms))) {
         std::string response(buffer, buffer + bytes);
         printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
+        if (response.find("FAIL") != std::string::npos) return false;
         if (response.find(expected) != std::string::npos) return true;
-        if (response.find("ERROR") != std::string::npos) return false;
     }
     printf("here\n");
 
