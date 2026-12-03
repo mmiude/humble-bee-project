@@ -13,18 +13,12 @@
 
 MQTTCloud * MQTTCloud::instance = nullptr;
 
-MQTTCloud::MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &ipaddress_, int port_) : controller_q(controller_queue), cloud_q(cloud_queue), ip_addr(ipaddress_), port(port_),
+MQTTCloud::MQTTCloud(EventGroupHandle_t event_g, QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &ipaddress_, int port_) : event_group(event_g), controller_q(controller_queue), cloud_q(cloud_queue), ip_addr(ipaddress_), port(port_),
 client(MQTT::Client<IPStackPaho, Countdown, 1024>(IP_stack)) {
     instance = this;
 
     sub_topics = {"humbleBee/schedule", "humbleBee/command", "humbleBee/config/reporting"};
     pub_topics = {"humbleBee/co2", "humbleBee/bees", "humbleBee/ack"};
-
-    event_group = xEventGroupCreate();
-
-    latestScheduleReceived = false; // TODO: change these to event bits -> we can wait with timeout different events and exit the loop accordingly...
-    latestIntervalReceived = false;
-    latestCommandsReceived = false;
 
     xTaskCreate(MQTTCloud::task_runner, "MQTT_CLOUD", 256 * 8, this, tskIDLE_PRIORITY + 2, &task_handle);
 }
@@ -49,40 +43,39 @@ void MQTTCloud::run() {
         IP_stack.setTransport(transport);
     }
 
-    init(); // let's see if this is needed?? -> now server knows when devices has booted -> fetches the latest scheduling and interval info
-    // should we send scheduling events and interval after calibration is done?
-    // first make this logic work with boot message -> after think about calibration process
+    init(); // sync pico's RTC clock -> send boot and calibration status to cloud
 
     while (true) {
 
-        xQueueReceive(cloud_q, &data, portMAX_DELAY);
-        printf("received event from cloud q: %d\n", data.type);
-        if (IP_stack.connectNetwork() == 0) {
-            if (connect()) {
-                char buf_co2[16];
-                char buf_t[16];
-                if (data.type == SystemEvent::SENSOR_DATA) {
-                    std::snprintf(buf_co2, sizeof(buf_co2), "%.2f", data.sensor.co2);
-                    std::snprintf(buf_t, sizeof(buf_t), "%d", data.sensor.traffic);
+        if (xQueueReceive(cloud_q, &data, portMAX_DELAY) == pdPASS) {
+            printf("received event from cloud q: %d\n", data.type);
+            if (IP_stack.connectNetwork() == 0) {
+                if (connect()) {
+                    char buf_co2[16];
+                    char buf_t[16];
+                    if (data.type == SystemEvent::SENSOR_DATA) {
+                        std::snprintf(buf_co2, sizeof(buf_co2), "%.2f", data.sensor.co2);
+                        std::snprintf(buf_t, sizeof(buf_t), "%d", data.sensor.traffic);
 
-                    publish(buf_co2, pub_topics[0].data());
-                    publish(buf_t, pub_topics[1].data());
+                        publish(buf_co2, pub_topics[0].data());
+                        publish(buf_t, pub_topics[1].data());
+                    }
+
+                    TickType_t start_t = xTaskGetTickCount();
+
+                    while ((xTaskGetTickCount() - start_t) < pdMS_TO_TICKS(5000)) { // we wait messages to arrive max 5 seconds
+                        client.yield(10);
+                        EventBits_t bits = xEventGroupWaitBits(event_group, RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT | RECEIVED_COMMAND_BIT, pdTRUE, pdTRUE, 10);
+                        if ((bits & (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT | RECEIVED_COMMAND_BIT)) == (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT | RECEIVED_COMMAND_BIT)) break;
+                    }
+                    client.disconnect();
+                    vTaskDelay(pdMS_TO_TICKS(500));
+                    if (IP_stack.disconnect() != 0) printf("[ERROR]: unable to disconnect socket\n");
+
                 }
-
-                TickType_t start_t = xTaskGetTickCount();
-
-                while ((xTaskGetTickCount() - start_t) < pdMS_TO_TICKS(5000)) { // we wait messages to arrive max 5 seconds
-                    client.yield(10);
-                    EventBits_t bits = xEventGroupWaitBits(event_group, RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT | RECEIVED_COMMAND_BIT, pdTRUE, pdTRUE, 10);
-                    if ((bits & (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT)) == (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT)) break;
-                }
-                client.disconnect();
-                vTaskDelay(pdMS_TO_TICKS(500));
-                if (IP_stack.disconnect() != 0) printf("[ERROR]: unable to disconnect socket\n");
-
+                if (IP_stack.disconnectNetwork() != 0) printf("[ERROR]. unable to disconnect network\n");
+                else printf("connection closed. back to sleep.\n");
             }
-            if (IP_stack.disconnectNetwork() != 0) printf("[ERROR]. unable to disconnect network\n");
-            else printf("connection closed. back to sleep.\n");
         }
     }
 }
@@ -123,22 +116,24 @@ bool MQTTCloud::connect() {
 
 bool MQTTCloud::init() {
     if (IP_stack.connectNetwork() != 0) return false;
-    IP_stack.syncTime(); // sync Pico's RTC clock
+    if (IP_stack.syncTime() != 0) return false; // sync Pico's RTC clock
     if (connect()) {
+        EventBits_t bits = xEventGroupWaitBits(event_group, SYSTEM_CALIBRATED | SYSTEM_NOT_CALIBRATED, pdTRUE, pdFALSE, portMAX_DELAY);
         publish("BOOT", pub_topics[2].data());
-
-        TickType_t start_t = xTaskGetTickCount();
-
+        if ((bits & SYSTEM_CALIBRATED) != 0) publish("CALIBRATED", pub_topics[2].data());
+        if ((bits & SYSTEM_NOT_CALIBRATED) != 0) publish("UNCALIBRATED", pub_topics[2].data());
+        client.yield(50);
+        /*TickType_t start_t = xTaskGetTickCount();
         while ((xTaskGetTickCount() - start_t) < pdMS_TO_TICKS(5000)) { // we wait messages to arrive max 5 seconds
             client.yield(10);
-            EventBits_t bits = xEventGroupWaitBits(event_group, RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT, pdTRUE, pdTRUE, 10);
+            bits = xEventGroupWaitBits(event_group, RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT, pdTRUE, pdTRUE, 10);
             if ((bits & (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT)) == (RECEIVED_SCHEDULE_BIT | RECEIVED_INTERVAL_BIT)) break;
-        }
+        }*/
         client.disconnect();
         vTaskDelay(pdMS_TO_TICKS(500));
         IP_stack.disconnect();
-        IP_stack.disconnectNetwork();
-        return true;
+        if (IP_stack.disconnectNetwork() == 0) return true;
+        //return true;
     }
     IP_stack.disconnectNetwork();
     return false;

@@ -19,7 +19,7 @@
 
 class MQTTCloud {
 public:
-    MQTTCloud(QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &ipaddress_, int port_);
+    MQTTCloud(EventGroupHandle_t event_g, QueueHandle_t controller_queue, QueueHandle_t cloud_queue, const std::string &ipaddress_, int port_);
     ~MQTTCloud() = default;
 
     static constexpr uint32_t RECEIVED_SCHEDULE_BIT = (1 << 0);
@@ -32,6 +32,7 @@ private:
 
     static MQTTCloud *instance;
     TaskHandle_t task_handle;
+    EventGroupHandle_t event_group;
     QueueHandle_t cloud_q;
     QueueHandle_t controller_q;
 
@@ -41,8 +42,6 @@ private:
     MQTT::Client<IPStackPaho, Countdown, 1024> client;
     std::vector<std::string> sub_topics;
     std::vector<std::string> pub_topics;
-
-    EventGroupHandle_t event_group;
 
     bool latestScheduleReceived;
     bool latestIntervalReceived;

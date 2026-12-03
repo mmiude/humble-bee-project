@@ -8,13 +8,14 @@
 #include <utility>
 #include "PicoClock.h"
 
-SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCont, const uint8_t optoForkPin1, const uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q) :
-motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), controller_queue(controller_q), cloud_queue(cloud_q){
+SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCont, const uint8_t optoForkPin1, const uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q, EventGroupHandle_t event_g) :
+motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), controller_queue(controller_q), cloud_queue(cloud_q), event_group(event_g){
     task_handle = nullptr;
     xTaskCreate(SystemController::task_runner, "SYSTEM_CONTROLLER", 256, this, tskIDLE_PRIORITY + 2, &task_handle);
     timer_handle_s = xTimerCreate("SCHEDULING_TIMER", pdMS_TO_TICKS(1000), pdFALSE, this, SystemController::scheduling_timer_callback);
-    timer_handle_i = xTimerCreate("INTERVAL_TIMER", pdMS_TO_TICKS(1000), pdTRUE, this, SystemController::sending_interval_timer_callback);
+    timer_handle_i = xTimerCreate("INTERVAL_TIMER", pdMS_TO_TICKS(120000), pdTRUE, this, SystemController::sending_interval_timer_callback);
     timer_handle_p = xTimerCreate("SENSOR_TIMER", pdMS_TO_TICKS(30000), pdTRUE, this, SystemController::sensor_poll_timer_callback);
+
 }
 
 void SystemController::scheduling_timer_callback(TimerHandle_t xTimer) {
@@ -48,10 +49,14 @@ void SystemController::run() {
     controllerEvent event{};
     cloudEvent data{};
 
+    // set event bit according to calibration status
+    xEventGroupSetBits(event_group, SYSTEM_NOT_CALIBRATED);
+    xTimerStart(timer_handle_i, 0);
+
     while (true) {
         if (xQueueReceive(controller_queue, &event, portMAX_DELAY) == pdPASS) { // timeout here defines how often we want to read the sensors
             switch (event.type) {
-                case SystemEvent::COLLECTION_ON: { // TODO: test first if this duplicage check works -> if yes move into method
+                case SystemEvent::COLLECTION_ON: {
                     auto it = std::ranges::find_if(events, [event] (const controllerEvent e) {return event.type == e.type && event.time == e.time;});
                     if (it != events.end()) printf("Duplicate event received.\n");
                     else events.push_back(event);

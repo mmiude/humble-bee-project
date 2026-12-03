@@ -11,12 +11,13 @@
 #include "TrafficCounter.h"
 #include "SystemTypes.h"
 #include <vector>
+#include "event_groups.h"
 
 #include "timers.h"
 
 class SystemController {
 public:
-     SystemController(std::shared_ptr<MotorUnitController> motorCont, uint8_t optoForkPin1, uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q);
+     SystemController(std::shared_ptr<MotorUnitController> motorCont, uint8_t optoForkPin1, uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q, EventGroupHandle_t event_g);
      ~SystemController() = default;
 
 private:
@@ -31,6 +32,7 @@ private:
 
      QueueHandle_t controller_queue;
      QueueHandle_t cloud_queue;
+     EventGroupHandle_t event_group;
      TaskHandle_t task_handle;
      TimerHandle_t timer_handle_s;
      TimerHandle_t timer_handle_i;
