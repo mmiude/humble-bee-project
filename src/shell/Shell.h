@@ -30,8 +30,8 @@ private:
 
     static std::string promptString(const std::string &prompt);
     void processLine(const std::string &line);
-    void setTime() const;
-    void sendCredentials();
+    void setInterval() const;
+    void transmitData();
     void getCurrentPicoTime();
     void addSchedule();
     void printHelp();

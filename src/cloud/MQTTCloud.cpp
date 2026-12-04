@@ -30,8 +30,8 @@ void MQTTCloud::task_runner(void *params) {
 
 void MQTTCloud::run() {
 
-    cloudEvent data{};
-    xQueueReceive(cloud_q, &data, portMAX_DELAY); // we wait command from shell -> maybe we wait with delay and if no command set's default connection type?
+
+    /*xQueueReceive(cloud_q, &data, portMAX_DELAY); // we wait command from shell -> maybe we wait with delay and if no command set's default connection type?
     // first set the transport method: wifi / 4G module -> atm only wifi available
     if (data.type == SystemEvent::WIFI_CREDENTIALS) { // Wi-Fi does not work if domain name is passed instead of ip address atm
         std::shared_ptr<ITransport> transport = std::make_shared<WiFi>(data.credentials.ssid, data.credentials.pwd);
@@ -41,12 +41,15 @@ void MQTTCloud::run() {
     if (data.type == SystemEvent::CELLULAR_MODULE) {
         std::shared_ptr<ITransport> transport = std::make_shared<CellularModem>(1, 4, 5, 115200);
         IP_stack.setTransport(transport);
-    }
+    }*/
 
+    std::shared_ptr<ITransport> transport = std::make_shared<CellularModem>(1, 4, 5, 115200);
+    IP_stack.setTransport(transport);
+    vTaskDelay(3000);
     init(); // sync pico's RTC clock -> send boot and calibration status to cloud
 
     while (true) {
-
+        cloudEvent data{};
         if (xQueueReceive(cloud_q, &data, portMAX_DELAY) == pdPASS) {
             printf("received event from cloud q: %d\n", data.type);
             if (IP_stack.connectNetwork() == 0) {

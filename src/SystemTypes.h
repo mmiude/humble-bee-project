@@ -24,6 +24,7 @@ enum class SystemEvent {
     COLLECTION_OFF, // if we need to do this manually?
     ALL_EVENTS_RECEIVED,
     DELETE_ALL_EVENTS,
+    REQUEST_TRANSMIT,
 
     WIFI_CREDENTIALS,
     CELLULAR_MODULE,

@@ -20,10 +20,10 @@ Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_que
 
     commandMap = {
         {"HELP", std::bind(&Shell::printHelp, this)},
-        {"WIFI",std::bind(&Shell::sendCredentials, this)},
-        {"SET", std::bind(&Shell::setTime, this)},
+        {"SET",std::bind(&Shell::setInterval, this)},
         {"ADD", std::bind(&Shell::addSchedule, this)},
-        {"GET", std::bind(&Shell::getCurrentPicoTime, this)}
+        {"TIME", std::bind(&Shell::getCurrentPicoTime, this)},
+        {"TRANSMIT", std::bind(&Shell::transmitData, this)}
     };
 
 }
@@ -85,20 +85,22 @@ void Shell::processLine(const std::string &line) {
     } else std::cout << "Unknown command. Type 'HELP' for syntax.\n";
 }
 
-void Shell::setTime() const {
-    cloudEvent data{};
-    data.type = SystemEvent::CELLULAR_MODULE;
-    xQueueSendToBack(cloud_queue, &data, 0);
+void Shell::setInterval() const {
+    controllerEvent data{};
+    uint32_t interval = 0;
+    std::string sec = promptString("Give new sending interval (seconds): ");
+    auto ec = std::from_chars(sec.data(), sec.data() + sec.size(), interval);
+    if (ec.ec == std::errc()) {
+        data = {.type = SystemEvent::SET_INTERVAL, .time = interval};
+        printf("Sending new interval: %lu\n", interval);
+        xQueueSendToBack(controller_queue, &data, 0);
+    }
+    else printf("Failed to send new interval time. Please try again. Integers only\n");
 }
 
-void Shell::sendCredentials() {
-    const std::string ssid = promptString("Enter SSID: ");
-    const std::string pwd = promptString("Enter PWD: ");
-    cloudEvent  data{};
-    data.type = SystemEvent::WIFI_CREDENTIALS;
-    snprintf(data.credentials.ssid, sizeof(data.credentials.ssid), "%s", ssid.c_str());
-    snprintf(data.credentials.pwd, sizeof(data.credentials.pwd), "%s", pwd.c_str());
-    xQueueSendToBack(cloud_queue, &data, 0); // testing to set the time using wi-fi connection
+void Shell::transmitData() {
+    controllerEvent data = {.type = SystemEvent::REQUEST_TRANSMIT, .time = 0};
+    xQueueSendToBack(controller_queue, &data, 0);
 }
 
 void Shell::getCurrentPicoTime() {
@@ -110,8 +112,6 @@ void Shell::getCurrentPicoTime() {
         if (std::strftime(data.buffer, sizeof(data.buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
             std::cout << "Pico time: " << data.buffer << std::endl;
         }
-        data.type = SystemEvent::GET_TIME;
-        xQueueSendToBack(cloud_queue, &data, 0);
     }
 }
 
@@ -135,9 +135,15 @@ void Shell::addSchedule() {
 }
 
 void Shell::printHelp() {
-    cloudEvent  data{};
-    data.type = SystemEvent::DISCONNECT;
-    xQueueSendToBack(cloud_queue, &data, 0);
+    std::cout << "\n========================================================================\n";
+    std::cout << "                           HELP CENTER\n";
+    std::cout << " Commands available:\n";
+    std::cout << "========================================================================\n";
+    std::cout << " 'SET'      -   set new data transmit interval\n";
+    std::cout << " 'ADD'      -   add new scheduling event(s)\n";
+    std::cout << " 'TIME'     -   print Pico's current RTC clock time\n";
+    std::cout << " 'TRANSMIT' -   transmit sensor data and fetch latest events from cloud\n";
+    std::cout << "========================================================================\n";
 }
 
 void Shell::checkSchedulingLine(const std::string &line) {
@@ -177,3 +183,11 @@ uint32_t Shell::convertToEpoch(int year, int month, int day, int hour, int min) 
 
     return (epoch_s != -1) ? static_cast<uint32_t>(epoch_s) : 0;
 }
+
+/*const std::string ssid = promptString("Enter SSID: ");
+const std::string pwd = promptString("Enter PWD: ");
+cloudEvent  data{};
+data.type = SystemEvent::WIFI_CREDENTIALS;
+snprintf(data.credentials.ssid, sizeof(data.credentials.ssid), "%s", ssid.c_str());
+snprintf(data.credentials.pwd, sizeof(data.credentials.pwd), "%s", pwd.c_str());
+xQueueSendToBack(cloud_queue, &data, 0); // testing to set the time using wi-fi connection*/

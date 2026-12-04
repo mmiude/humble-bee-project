@@ -13,7 +13,7 @@ motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), c
     task_handle = nullptr;
     xTaskCreate(SystemController::task_runner, "SYSTEM_CONTROLLER", 256, this, tskIDLE_PRIORITY + 2, &task_handle);
     timer_handle_s = xTimerCreate("SCHEDULING_TIMER", pdMS_TO_TICKS(1000), pdFALSE, this, SystemController::scheduling_timer_callback);
-    timer_handle_i = xTimerCreate("INTERVAL_TIMER", pdMS_TO_TICKS(120000), pdTRUE, this, SystemController::sending_interval_timer_callback);
+    timer_handle_i = xTimerCreate("INTERVAL_TIMER", pdMS_TO_TICKS(900000), pdTRUE, this, SystemController::sending_interval_timer_callback);
     timer_handle_p = xTimerCreate("SENSOR_TIMER", pdMS_TO_TICKS(30000), pdTRUE, this, SystemController::sensor_poll_timer_callback);
 
 }
@@ -97,6 +97,12 @@ void SystemController::run() {
                     printf("sending data from controller to cloud\n");
                     xQueueSendToBack(cloud_queue, &data, 0);
                     break;
+                case SystemEvent::REQUEST_TRANSMIT:
+                    // read sensors
+                    data = {.type = SystemEvent::SENSOR_DATA, .sensor = {.co2 = 0.0, .traffic = beeCounter.getTotalBeeCount()}};
+                    printf("sending data from controller to cloud\n");
+                    xQueueSendToBack(cloud_queue, &data, 0);
+                    xTimerReset(timer_handle_i, 0); // if we request data send manually from shell we reset the sending timer so it fires again after set interval
                 case SystemEvent::READ_SENSOR:
                     printf("reading sensors\n");
                     // read co2 sensor
