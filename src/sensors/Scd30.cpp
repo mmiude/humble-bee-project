@@ -7,7 +7,7 @@
 Scd30::Scd30(std::shared_ptr<PicoI2C> i2cBus, const uint devAddress) : i2c_bus(i2cBus), dev_addr(devAddress) {
 
     if (isConnected()) {
-        //disableASC();
+
         std::vector<uint8_t> command{0x00, 0x10};
         std::vector<uint8_t> params{0x00, 0x00};
 
@@ -20,9 +20,22 @@ Scd30::Scd30(std::shared_ptr<PicoI2C> i2cBus, const uint devAddress) : i2c_bus(i
 }
 
 void Scd30::initSensor() {
-    // calibration process here
-    // make sure interval is 2s -> measure at least 2min in 400-450ppm environment
-    // set FRC mode on
+
+    disableASC();
+    // set measurement interval to 2s 0x4600 0x0002
+    // start measurement mode
+    std::vector<uint8_t> command{0x00, 0x10};
+    std::vector<uint8_t> params{0x00, 0x00};
+
+    command.insert(command.end(), params.begin(), params.end());
+    command.emplace_back(crc(params));
+
+    i2c_bus->write(dev_addr, command.data(), command.size());
+
+    // loop at least 2 min
+    // inside loop readMeasurementValue()
+    // when loop exits call setFRCMode();
+
 }
 
 float Scd30::readMeasurementValue() {
@@ -145,6 +158,7 @@ void Scd30::disableASC() {
             command.insert(command.end(), params.begin(), params.end());
             command.emplace_back(crc(params));
             i2c_bus->write(dev_addr, command.data(), command.size());
+            vTaskDelay(pdMS_TO_TICKS(20));
         }
         else std::cout << "ASC mode disabled" << std::endl;
     }
@@ -154,11 +168,12 @@ void Scd30::disableASC() {
 void Scd30::setFRCMode() { // this command should be send after sensor has been running on continuous measurement mode with 2s interval at least 2 min in around ~450 ppm environment
 
     std::vector<uint8_t> command{0x52, 0x04};
-    std::vector<uint8_t> params{0x01, 0xC2}; // target baseline 450 ppm
+    std::vector<uint8_t> params{0x01, 0xA4}; // target baseline 420 ppm
 
     command.insert(command.end(), params.begin(), params.end());
     command.emplace_back(crc(params));
 
     i2c_bus->write(dev_addr, command.data(), command.size());
+    vTaskDelay(pdMS_TO_TICKS(20));
 }
 
