@@ -45,7 +45,8 @@ void MQTTCloud::run() {
 
     std::shared_ptr<ITransport> transport = std::make_shared<CellularModem>(1, 4, 5, 115200);
     IP_stack.setTransport(transport);
-    vTaskDelay(3000);
+    vTaskDelay(10000); // give module time to get ready before connecting...
+
     init(); // sync pico's RTC clock -> send boot and calibration status to cloud
 
     while (true) {

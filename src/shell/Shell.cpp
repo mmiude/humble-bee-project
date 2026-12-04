@@ -23,7 +23,8 @@ Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_que
         {"SET",std::bind(&Shell::setInterval, this)},
         {"ADD", std::bind(&Shell::addSchedule, this)},
         {"TIME", std::bind(&Shell::getCurrentPicoTime, this)},
-        {"TRANSMIT", std::bind(&Shell::transmitData, this)}
+        {"TRANSMIT", std::bind(&Shell::transmitData, this)},
+        {"EVENTS", std::bind(&Shell::requestCurrentSchedulingEvents, this)}
     };
 
 }
@@ -104,13 +105,13 @@ void Shell::transmitData() {
 }
 
 void Shell::getCurrentPicoTime() {
-    cloudEvent  data{};
+    char buffer[64];
     uint32_t epoch_seconds = PicoClock::getUtcEpoch();
     std::cout << "current pico time in epoch seconds: " << epoch_seconds << std::endl;
     if (const auto t = PicoClock::getUtcTm(); t != std::nullopt) {
         const std::tm tm = t.value();
-        if (std::strftime(data.buffer, sizeof(data.buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
-            std::cout << "Pico time: " << data.buffer << std::endl;
+        if (std::strftime(buffer, sizeof(buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
+            std::cout << "Pico time: " << buffer << std::endl;
         }
     }
 }
@@ -132,6 +133,11 @@ void Shell::addSchedule() {
         checkSchedulingLine(line);
         vTaskDelay(pdMS_TO_TICKS(200));
      }
+}
+
+void Shell::requestCurrentSchedulingEvents() {
+    controllerEvent data = {.type = SystemEvent::REQUEST_CURRENT_EVENTS, .time = 0};
+    xQueueSendToBack(controller_queue, &data, 0);
 }
 
 void Shell::printHelp() {

@@ -6,6 +6,10 @@
 
 #include <algorithm>
 #include <utility>
+#include <ctime>
+#include <iostream>
+#include <iomanip>
+
 #include "PicoClock.h"
 
 SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCont, const uint8_t optoForkPin1, const uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q, EventGroupHandle_t event_g) :
@@ -107,6 +111,15 @@ void SystemController::run() {
                     printf("reading sensors\n");
                     // read co2 sensor
                     break;
+                case SystemEvent::REQUEST_CURRENT_EVENTS:
+                    for (auto &e : events) {
+                        auto time = static_cast<time_t>(e.time);
+                        std::tm *t = std::gmtime(&time);
+                        if (e.type == SystemEvent::COLLECTION_ON) {
+                            std::cout << "COLLECTION ON: " << std::put_time(t, "%d-%m-%Y %H:%M:%S") << std::endl;
+                        } else std::cout << "COLLECTION OFF: " << std::put_time(t, "%d-%m-%Y %H:%M:%S") << std::endl;
+                    }
+                    break;
                 default:
                     std::cout << "unknown event received by system controller." << std::endl;
                     break;
@@ -116,30 +129,33 @@ void SystemController::run() {
 }
 
 void SystemController::checkNextEvent() {
-    uint32_t currentTime = PicoClock::getUtcEpoch();
-    std::cout << "current time: " << currentTime << "\n";
 
-    // check if events is not empty and first event time is bigger then current
     if (events.empty()) printf("no more events pending.\n");
 
     else {
-        controllerEvent e = events.front();
-        if (e.time > currentTime) {
-            const auto timer_t = (e.time - currentTime) * 1000;
+        uint32_t currentTime = PicoClock::getUtcEpoch();
+        std::cout << "current time: " << currentTime << "\n";
 
-            if (e.type == SystemEvent::COLLECTION_ON) {
-                printf("turn pollen collection off. Timer running in %lu secs\n", timer_t / 1000);
-                //motorController->setPollenCollectionOn(false);
-                xTimerChangePeriod(timer_handle_s, pdMS_TO_TICKS(timer_t), 0);
-            }
-            else if (e.type == SystemEvent::COLLECTION_OFF) {
-                printf("turn pollen collection on. Timer running in %lu secs\n", timer_t / 1000);
-                //motorController->setPollenCollectionOn(true);
-                xTimerChangePeriod(timer_handle_s, pdMS_TO_TICKS(timer_t), 0);
-            }
+        while (!events.empty() && events.front().time <= currentTime) { // if we have missed starting time we pop old one away and take next one.
+            printf("event: %d has passed. taking next one\n", events.front().type);
+            events.pop_front();
         }
-        else printf("past event type.\n");
+
+        auto e = events.front();
         events.pop_front();
+
+        const auto timer_t = (e.time - currentTime) * 1000;
+
+        if (e.type == SystemEvent::COLLECTION_ON) {
+            printf("turn pollen collection off. Timer running in %lu secs\n", timer_t / 1000);
+            //motorController->setPollenCollectionOn(false);
+            xTimerChangePeriod(timer_handle_s, pdMS_TO_TICKS(timer_t), 0);
+        }
+        else if (e.type == SystemEvent::COLLECTION_OFF) {
+            printf("turn pollen collection on. Timer running in %lu secs\n", timer_t / 1000);
+            //motorController->setPollenCollectionOn(true);
+            xTimerChangePeriod(timer_handle_s, pdMS_TO_TICKS(timer_t), 0);
+        }
     }
     printf("events left: %d\n", events.size());
 }
