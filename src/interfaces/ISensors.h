@@ -9,7 +9,7 @@ class ISensors {
 public:
     virtual ~ISensors() = default;
 
-    virtual void initSensor() = 0;
+    virtual void calibrateSensor() = 0;
     virtual float readMeasurementValue() = 0;
 
 };

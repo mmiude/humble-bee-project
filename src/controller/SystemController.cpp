@@ -12,8 +12,8 @@
 
 #include "PicoClock.h"
 
-SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCont, const uint8_t optoForkPin1, const uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q, EventGroupHandle_t event_g) :
-motorController(std::move(motorCont)), beeCounter(optoForkPin1, optoForkPin2), controller_queue(controller_q), cloud_queue(cloud_q), event_group(event_g){
+SystemController::SystemController(std::shared_ptr<MotorUnitController> motorCont, std::shared_ptr<ISensors> sensor, const uint8_t optoForkPin1, const uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q, EventGroupHandle_t event_g) :
+motorController(std::move(motorCont)), co2Sensor(std::move(sensor)), beeCounter(optoForkPin1, optoForkPin2), controller_queue(controller_q), cloud_queue(cloud_q), event_group(event_g){
     task_handle = nullptr;
     xTaskCreate(SystemController::task_runner, "SYSTEM_CONTROLLER", 256, this, tskIDLE_PRIORITY + 2, &task_handle);
     timer_handle_s = xTimerCreate("SCHEDULING_TIMER", pdMS_TO_TICKS(1000), pdFALSE, this, SystemController::scheduling_timer_callback);
@@ -91,23 +91,25 @@ void SystemController::run() {
                     printf("Calibrating system.\n");
                     // motorController->calibrateEntranceDisk();
                     break;
+                case SystemEvent::CALIBRATE_CO2_SENSOR:
+                    printf("Calibrating process started. Sensor needs to be exposed to fresh air untile calibration process is completed.\n");
+                    co2Sensor->calibrateSensor();
+                    break;
                 case SystemEvent::SET_INTERVAL:
                     printf("setting new sending interval: %lu\n", event.time);
                     xTimerChangePeriod(timer_handle_i, pdMS_TO_TICKS(event.time * 1000), 0); // changes the sending interval and starts interval timer
                     break;
                 case SystemEvent::SEND_DATA:
-                    // we could just read sensors here for the first version...
-                    data = {.type = SystemEvent::SENSOR_DATA, .sensor = {.co2 = 0.0, .traffic = beeCounter.getTotalBeeCount()}};
-                    printf("sending data from controller to cloud\n");
+                    data = {.type = SystemEvent::SENSOR_DATA, .sensor = {.co2 = co2Sensor->readMeasurementValue(), .traffic = beeCounter.getTotalBeeCount()}};
+                    printf("Sensor data: co2: %.2f traffic: %d\n", data.sensor.co2, data.sensor.traffic);
                     xQueueSendToBack(cloud_queue, &data, 0);
                     break;
                 case SystemEvent::REQUEST_TRANSMIT:
-                    // read sensors
-                    data = {.type = SystemEvent::SENSOR_DATA, .sensor = {.co2 = 0.0, .traffic = beeCounter.getTotalBeeCount()}};
-                    printf("sending data from controller to cloud\n");
+                    data = {.type = SystemEvent::SENSOR_DATA, .sensor = {.co2 = co2Sensor->readMeasurementValue(), .traffic = beeCounter.getTotalBeeCount()}};
+                    printf("Manuel transmit request received...\n");
                     xQueueSendToBack(cloud_queue, &data, 0);
                     xTimerReset(timer_handle_i, 0); // if we request data send manually from shell we reset the sending timer so it fires again after set interval
-                case SystemEvent::READ_SENSOR:
+                case SystemEvent::READ_SENSOR: // eventually we probably want to read co2 level with specified interval and send multiple entries to cloud...
                     printf("reading sensors\n");
                     // read co2 sensor
                     break;

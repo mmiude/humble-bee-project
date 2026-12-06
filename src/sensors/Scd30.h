@@ -16,7 +16,7 @@ class Scd30 : public ISensors {
 public:
     Scd30(std::shared_ptr<PicoI2C> i2cBus, uint devAddress);
 
-    void initSensor() override;
+    void calibrateSensor() override;
     float readMeasurementValue() override;
 
 private:

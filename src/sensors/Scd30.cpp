@@ -19,27 +19,30 @@ Scd30::Scd30(std::shared_ptr<PicoI2C> i2cBus, const uint devAddress) : i2c_bus(i
     else std::cout << "SCD30 not connected" << std::endl;
 }
 
-void Scd30::initSensor() {
+void Scd30::calibrateSensor() {
 
     disableASC();
-    // set measurement interval to 2s 0x4600 0x0002
-    // start measurement mode
-    std::vector<uint8_t> command{0x00, 0x10};
-    std::vector<uint8_t> params{0x00, 0x00};
+    // set measurement interval to 2s
+    std::vector<uint8_t> command{0x46, 0x00};
+    std::vector<uint8_t> params{0x00, 0x02};
 
     command.insert(command.end(), params.begin(), params.end());
     command.emplace_back(crc(params));
 
     i2c_bus->write(dev_addr, command.data(), command.size());
+    vTaskDelay(pdMS_TO_TICKS(150));
 
-    // loop at least 2 min
-    // inside loop readMeasurementValue()
-    // when loop exits call setFRCMode();
-
+    // take measurements at least 2min (3min loop just in case)
+    TickType_t now_t = xTaskGetTickCount();
+    while (xTaskGetTickCount() - now_t <= pdMS_TO_TICKS(180 * 1000)) {
+        std::cout << "CO2: " << readMeasurementValue() << "\n";
+        vTaskDelay(pdMS_TO_TICKS(2000));
+    }
+    setFRCMode();
 }
 
 float Scd30::readMeasurementValue() {
-
+    float co2 = 0.0;
     if (newDataAvailable()) {
         constexpr uint8_t MEASUREMENT_RESPONSE_LENGTH = 18;
 
@@ -62,17 +65,17 @@ float Scd30::readMeasurementValue() {
             using dataRange = std::span<uint8_t, DATA_LENGTH>;
             uint8_t index = 0;
 
-            float co2 = decodeReading(dataRange{response.begin() + index++ * DATA_LENGTH, DATA_LENGTH});
+            co2 = decodeReading(dataRange{response.begin() + index++ * DATA_LENGTH, DATA_LENGTH});
             float temp = decodeReading(dataRange{response.begin() + index++ * DATA_LENGTH, DATA_LENGTH});
             float hum = decodeReading(dataRange{response.begin() + index++ * DATA_LENGTH, DATA_LENGTH});
 
-            std::cout << "co2: " << co2 << std::endl;
-            std::cout << "temp: " << temp << std::endl;
-            std::cout << "humidity: " << hum << std::endl;
+            //std::cout << "co2: " << co2 << std::endl;
+            //std::cout << "temp: " << temp << std::endl;
+            //std::cout << "humidity: " << hum << std::endl;
         }
         std::cout << "failed to read measurement data" << std::endl;
     }
-    return 0.0;
+    return co2;
 }
 
 bool Scd30::newDataAvailable() const {
@@ -85,7 +88,7 @@ bool Scd30::newDataAvailable() const {
     i2c_bus->read(dev_addr, response.data(), response.size());
 
     uint16_t response_int = (static_cast<uint16_t>(response.at(0)) << 8) | response.at(1);
-    std::cout << "new data available response: " << std::hex << response_int << std::endl;
+    //std::cout << "new data available response: " << std::hex << response_int << std::endl;
 
     if (crc(response) == 0) {
         return response.at(1) == 0x01;
@@ -158,7 +161,7 @@ void Scd30::disableASC() {
             command.insert(command.end(), params.begin(), params.end());
             command.emplace_back(crc(params));
             i2c_bus->write(dev_addr, command.data(), command.size());
-            vTaskDelay(pdMS_TO_TICKS(20));
+            vTaskDelay(pdMS_TO_TICKS(150));
         }
         else std::cout << "ASC mode disabled" << std::endl;
     }
@@ -167,6 +170,8 @@ void Scd30::disableASC() {
 
 void Scd30::setFRCMode() { // this command should be send after sensor has been running on continuous measurement mode with 2s interval at least 2 min in around ~450 ppm environment
 
+    printf("Setting FRC mode on.\n");
+
     std::vector<uint8_t> command{0x52, 0x04};
     std::vector<uint8_t> params{0x01, 0xA4}; // target baseline 420 ppm
 
@@ -174,6 +179,6 @@ void Scd30::setFRCMode() { // this command should be send after sensor has been 
     command.emplace_back(crc(params));
 
     i2c_bus->write(dev_addr, command.data(), command.size());
-    vTaskDelay(pdMS_TO_TICKS(20));
+    vTaskDelay(pdMS_TO_TICKS(150));
 }
 

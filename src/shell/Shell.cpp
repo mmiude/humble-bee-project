@@ -24,7 +24,8 @@ Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_que
         {"ADD", std::bind(&Shell::addSchedule, this)},
         {"TIME", std::bind(&Shell::getCurrentPicoTime, this)},
         {"TRANSMIT", std::bind(&Shell::transmitData, this)},
-        {"EVENTS", std::bind(&Shell::requestCurrentSchedulingEvents, this)}
+        {"EVENTS", std::bind(&Shell::requestCurrentSchedulingEvents, this)},
+        {"CALIBRATE", std::bind(&Shell::startSensorCalibProcess, this)}
     };
 
 }
@@ -140,6 +141,11 @@ void Shell::requestCurrentSchedulingEvents() {
     xQueueSendToBack(controller_queue, &data, 0);
 }
 
+void Shell::startSensorCalibProcess() {
+    controllerEvent data = {.type = SystemEvent::CALIBRATE_CO2_SENSOR, .time = 0};
+    xQueueSendToBack(controller_queue, &data, 0);
+}
+
 void Shell::printHelp() {
     std::cout << "\n========================================================================\n";
     std::cout << "                           HELP CENTER\n";
@@ -149,6 +155,7 @@ void Shell::printHelp() {
     std::cout << " 'ADD'      -   add new scheduling event(s)\n";
     std::cout << " 'TIME'     -   print Pico's current RTC clock time\n";
     std::cout << " 'TRANSMIT' -   transmit sensor data and fetch latest events from cloud\n";
+    std::cout << " 'CALIBRATE'-   start calibration process of the co2 sensor\n";
     std::cout << "========================================================================\n";
 }
 
@@ -189,11 +196,3 @@ uint32_t Shell::convertToEpoch(int year, int month, int day, int hour, int min) 
 
     return (epoch_s != -1) ? static_cast<uint32_t>(epoch_s) : 0;
 }
-
-/*const std::string ssid = promptString("Enter SSID: ");
-const std::string pwd = promptString("Enter PWD: ");
-cloudEvent  data{};
-data.type = SystemEvent::WIFI_CREDENTIALS;
-snprintf(data.credentials.ssid, sizeof(data.credentials.ssid), "%s", ssid.c_str());
-snprintf(data.credentials.pwd, sizeof(data.credentials.pwd), "%s", pwd.c_str());
-xQueueSendToBack(cloud_queue, &data, 0); // testing to set the time using wi-fi connection*/

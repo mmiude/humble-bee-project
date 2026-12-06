@@ -8,6 +8,7 @@
 #include <deque>
 #include <memory>
 #include "MotorUnitController.h"
+#include "ISensors.h"
 #include "TrafficCounter.h"
 #include "SystemTypes.h"
 #include <vector>
@@ -17,7 +18,7 @@
 
 class SystemController {
 public:
-     SystemController(std::shared_ptr<MotorUnitController> motorCont, uint8_t optoForkPin1, uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q, EventGroupHandle_t event_g);
+     SystemController(std::shared_ptr<MotorUnitController> motorCont, std::shared_ptr<ISensors> sensor, uint8_t optoForkPin1, uint8_t optoForkPin2, QueueHandle_t controller_q, QueueHandle_t cloud_q, EventGroupHandle_t event_g);
      ~SystemController() = default;
 
 private:
@@ -28,6 +29,7 @@ private:
      void run();
 
      std::shared_ptr<MotorUnitController> motorController;
+     std::shared_ptr<ISensors> co2Sensor;
      TrafficCounter beeCounter;
 
      QueueHandle_t controller_queue;

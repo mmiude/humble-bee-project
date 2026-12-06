@@ -16,6 +16,7 @@
 
 enum class SystemEvent {
     CALIBRATE_SYSTEM,
+    CALIBRATE_CO2_SENSOR,
     SET_INTERVAL,
     SEND_DATA,
     READ_SENSOR,
