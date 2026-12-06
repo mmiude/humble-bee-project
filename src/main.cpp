@@ -44,6 +44,8 @@ int main()
 {
     stdio_init_all();
 
+    //printf("\nBoot\n");
+
     static motorUnitConf entranceDiskPins = {
         .motorPin1 = 2,
         .motorPin2 = 3,
@@ -70,8 +72,6 @@ int main()
     static SystemController mainController(motorController, co2Sensor, 18, 17, controller_queue, cloud_queue, event_bits);
     static Shell shell(controller_queue, cloud_queue);
     static MQTTCloud cloud(event_bits, controller_queue, cloud_queue, "broker.hivemq.com", 	8883);
-
-    printf("\nBoot\n");
 
     vTaskStartScheduler();
 

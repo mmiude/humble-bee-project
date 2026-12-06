@@ -11,8 +11,8 @@
 
 // event group bits
 // 0-2 reserved for cloud events
-#define SYSTEM_CALIBRATED (1U << 3)
-#define SYSTEM_NOT_CALIBRATED (1U << 4)
+#define SYSTEM_CALIBRATED_BIT (1U << 3)
+#define SYSTEM_NOT_CALIBRATED_BIT (1U << 4)
 
 enum class SystemEvent {
     CALIBRATE_SYSTEM,

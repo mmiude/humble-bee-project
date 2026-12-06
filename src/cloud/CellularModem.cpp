@@ -26,7 +26,6 @@ int CellularModem::connectNetwork() {
     if (!sendAtCommand("AT+CCHMODE=1", "OK", 1000)) return -1; // transparent mode with tls connection
 
     if (!sendAtCommand("AT+CGACT=1,1", "OK", 5000)) return -1; // to make sure IP address is assigned
-    //if (!sendAtCommand("AT+CCHSTART", "OK", 5000)) return -1; // start ssl service
     return sendAtCommand("AT+CCHSTART", "OK", 5000) ? 0 : -1; // start ssl service
 }
 
@@ -70,11 +69,11 @@ bool CellularModem::sendAtCommand(const std::string& cmd, const std::string &exp
 
     while ((bytes = uart.read(buffer, sizeof(buffer) - 1, timeout_ms))) {
         std::string response(buffer, buffer + bytes);
-        printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
+        // printf("Response: %s for command: %s\n", response.c_str(), cmd.c_str());
         if (response.find("FAIL") != std::string::npos) return false;
         if (response.find(expected) != std::string::npos) return true;
     }
-    printf("here\n");
+    //printf("here\n");
 
     return false;
 }
@@ -138,7 +137,7 @@ bool CellularModem::exitTransparentMode() {
 
     while ((bytes = uart.read(buffer, sizeof(buffer) - 1, 1000))) {
         std::string response(buffer, buffer + bytes);
-        printf("Response: %s for command: %s\n", response.c_str(), "+++");
+        //printf("Response: %s for command: %s\n", response.c_str(), "+++");
         if (response.find("OK") != std::string::npos) return true;
         if (response.find("ERROR") != std::string::npos) return false;
     }
@@ -153,8 +152,8 @@ bool CellularModem::isSocketOpen() {
 
     while ((bytes = uart.read(buffer, sizeof(buffer) - 1, 12000))) {
         std::string response(buffer, buffer + bytes);
-        printf("Response: %s for is socket open request.\n", response.c_str());
-        return response.find("+CCHOPEN: 0,") != std::string::npos && response.find("+CCHOPEN: 0,\"\"") == std::string::npos;
+        //printf("Response: %s for is socket open request.\n", response.c_str());
+        return response.find("+CCHOPEN: 0,") != std::string::npos && response.find("+CCHOPEN: 0,\"\"") == std::string::npos; // this does not work...
     }
     return false;
 }

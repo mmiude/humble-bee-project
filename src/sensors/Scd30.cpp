@@ -6,17 +6,6 @@
 
 Scd30::Scd30(std::shared_ptr<PicoI2C> i2cBus, const uint devAddress) : i2c_bus(i2cBus), dev_addr(devAddress) {
 
-    if (isConnected()) {
-
-        std::vector<uint8_t> command{0x00, 0x10};
-        std::vector<uint8_t> params{0x00, 0x00};
-
-        command.insert(command.end(), params.begin(), params.end());
-        command.emplace_back(crc(params));
-
-        i2c_bus->write(dev_addr, command.data(), command.size());
-    }
-    else std::cout << "SCD30 not connected" << std::endl;
 }
 
 void Scd30::calibrateSensor() {
@@ -39,6 +28,28 @@ void Scd30::calibrateSensor() {
         vTaskDelay(pdMS_TO_TICKS(2000));
     }
     setFRCMode();
+}
+
+void Scd30::initSensor() {
+    if (isConnected()) {
+
+        std::vector<uint8_t> command{0x00, 0x10};
+        std::vector<uint8_t> params{0x00, 0x00};
+
+        command.insert(command.end(), params.begin(), params.end());
+        command.emplace_back(crc(params));
+
+        i2c_bus->write(dev_addr, command.data(), command.size());
+        vTaskDelay(pdMS_TO_TICKS(200));
+
+        printf("Warming up CO2 sensor...\n");
+
+        for (int i = 0; i < 15; ++i) {
+            readMeasurementValue();
+            vTaskDelay(pdMS_TO_TICKS(2000)); // first values are shit and we want to discard them...
+        }
+    }
+    else std::cout << "SCD30 not connected" << std::endl;
 }
 
 float Scd30::readMeasurementValue() {
@@ -139,7 +150,7 @@ bool Scd30::isConnected() {
 
     if (crc(response) == 0) {
         uint16_t version = (static_cast<uint16_t>(response.at(0)) << 8) | response.at(1);
-        std::cout << "firmware version: " << std::hex << version << std::endl;
+        //std::cout << "firmware version: " << std::hex << version << std::endl;
         return true;
     }
     return false;
