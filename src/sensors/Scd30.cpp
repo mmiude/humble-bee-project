@@ -73,7 +73,7 @@ float Scd30::readMeasurementValue() {
             //std::cout << "temp: " << temp << std::endl;
             //std::cout << "humidity: " << hum << std::endl;
         }
-        std::cout << "failed to read measurement data" << std::endl;
+        else std::cout << "failed to read measurement data" << std::endl;
     }
     return co2;
 }

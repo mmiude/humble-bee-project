@@ -155,6 +155,7 @@ void Shell::printHelp() {
     std::cout << " 'ADD'      -   add new scheduling event(s)\n";
     std::cout << " 'TIME'     -   print Pico's current RTC clock time\n";
     std::cout << " 'TRANSMIT' -   transmit sensor data and fetch latest events from cloud\n";
+    std::cout << " 'EVENTS'   -   print pending events\n";
     std::cout << " 'CALIBRATE'-   start calibration process of the co2 sensor\n";
     std::cout << "========================================================================\n";
 }
