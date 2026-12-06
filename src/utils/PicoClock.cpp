@@ -15,7 +15,7 @@ bool PicoClock::setUtcEpoch(uint32_t epoch_s) {
 
     const std::tm* t = std::gmtime(&epoch_sec);
 
-    std::cout << "current time: " << std::put_time(t, "%d-%m-%Y %H:%M:%S") << std::endl;
+    //std::cout << "current time: " << std::put_time(t, "%d-%m-%Y %H:%M:%S") << std::endl;
 
     if (!t) return false;
 
@@ -33,13 +33,13 @@ bool PicoClock::setUtcEpoch(uint32_t epoch_s) {
 }
 
 bool PicoClock::setUtcInts(const std::string &modemTimeStr) {
-    printf("utc string: %s\n", modemTimeStr.c_str());
+    //printf("utc string: %s\n", modemTimeStr.c_str());
 
     int year; int month; int day; int hour; int min; int sec; int tz;
 
     int parsed = sscanf(modemTimeStr.c_str(), "%d/%d/%d,%d:%d:%d%d", &year, &month, &day, &hour, &min, &sec, &tz);
     if (parsed < 6) {
-        printf("failed to parse time string. got %d values\n", parsed);
+        printf("[ERROR]: Failed to parse time string. Got %d values\n", parsed);
         return false;
     }
 

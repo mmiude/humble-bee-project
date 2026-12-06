@@ -41,12 +41,16 @@ void TrafficCounter::task_runner(void *params) {
 
 void TrafficCounter::run() {
     uint pinNr;
+    TickType_t last_update = 0;
 
     while (true) {
         if (xQueueReceive(counter_q, &pinNr, portMAX_DELAY) == pdPASS) {
-            if (pinNr == static_cast<uint>(freeEntranceCounter.getPin())) ++freeEntranceBeeCount;
-            else if (pinNr == static_cast<uint>(filterEntranceCounter.getPin())) ++filterEntranceBeeCount;
-            else std::cout << "unknown pin nr from isr" << std::endl;
+            if (xTaskGetTickCount() - last_update > pdMS_TO_TICKS(1000)) {
+                last_update = xTaskGetTickCount();
+                if (pinNr == static_cast<uint>(freeEntranceCounter.getPin())) ++freeEntranceBeeCount;
+                else if (pinNr == static_cast<uint>(filterEntranceCounter.getPin())) ++filterEntranceBeeCount;
+                else std::cout << "unknown pin nr from isr" << std::endl;
+            }
         }
         //std::cout << "free count: " << freeEntranceBeeCount << std::endl;
         //std::cout << "filter count: " << filterEntranceBeeCount << std::endl;

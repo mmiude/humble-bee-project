@@ -44,3 +44,7 @@ void MotorOptoForkPair::move(int steps, bool dirClockWise) {
 int MotorOptoForkPair::getTotalStepCount() const {
     return totalStepCount;
 }
+
+bool MotorOptoForkPair::isCalibrated() const {
+    return calibrated;
+}

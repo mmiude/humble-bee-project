@@ -19,6 +19,7 @@ public:
     bool calibrateAll();
     bool calibrateEntranceDisk();
     bool calibrateSamplingCompartment();
+    bool motorsCalibrated() const;
 
     void setPollenCollectionOn(bool collectionOn);
     void switchSamplingCompartment();

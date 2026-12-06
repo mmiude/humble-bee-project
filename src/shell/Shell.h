@@ -30,12 +30,14 @@ private:
 
     static std::string promptString(const std::string &prompt);
     void processLine(const std::string &line);
-    void setTime() const;
-    void sendCredentials();
+    void setInterval() const;
+    void transmitData();
     void getCurrentPicoTime();
     void addSchedule();
+    void requestCurrentSchedulingEvents();
+    void startSensorCalibProcess();
     void printHelp();
-    void checkSchedulingLine(const std::string &line, std::vector<scheduleEvents> &events);
+    void checkSchedulingLine(const std::string &line);
     static uint32_t convertToEpoch(int year, int month, int day, int hour, int minute);
 };
 

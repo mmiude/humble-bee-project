@@ -9,12 +9,24 @@
 
 #include <cstdint>
 
+// event group bits
+// 0-2 reserved for cloud events
+#define SYSTEM_CALIBRATED_BIT (1U << 3)
+#define SYSTEM_NOT_CALIBRATED_BIT (1U << 4)
+
 enum class SystemEvent {
-    UPDATE_SCHEDULE,
     CALIBRATE_SYSTEM,
+    CALIBRATE_CO2_SENSOR,
+    SET_INTERVAL,
+    SEND_DATA,
+    READ_SENSOR,
     RUN_NEXT_SCHEDULE_EVENT,
     COLLECTION_ON, // if we need to do this manually?
     COLLECTION_OFF, // if we need to do this manually?
+    ALL_EVENTS_RECEIVED,
+    DELETE_ALL_EVENTS,
+    REQUEST_TRANSMIT,
+    REQUEST_CURRENT_EVENTS,
 
     WIFI_CREDENTIALS,
     CELLULAR_MODULE,
@@ -32,25 +44,37 @@ struct scheduleEvents {
     // uint8_t samplingCompartmentId
 };
 
-struct scheduleParams {
-    uint32_t scheduleId;
-    size_t eventCount;
-    scheduleEvents events[MAX_SCHEDULING_EVENTS_PER_BATCH];
-};
-
-struct calibrationParams {
+struct calibrationId {
     uint8_t motorId;
 };
 
+
+struct controllerEvent {
+    SystemEvent type;
+
+    union {
+        uint32_t time;
+        calibrationId id;
+    };
+};
+
+/*struct scheduleParams {
+    uint32_t scheduleId;
+    size_t eventCount;
+    scheduleEvents events[MAX_SCHEDULING_EVENTS_PER_BATCH];
+};*/
+
+
+
 // passing trivially copyable events from cloud to controller
-struct systemCommand {
+/*struct systemCommand {
     SystemEvent type;
 
     union {
         scheduleParams schedule;
         calibrationParams calibration;
     };
-};
+};*/
 
 struct wifiCredentials {
     char ssid[64];
@@ -59,11 +83,12 @@ struct wifiCredentials {
 
 struct sensorData {
     float co2;
-    int collectionTraffic;
-    int freeTraffic;
+    int traffic;
+    bool calibrated;
 };
 
-struct cloudCommand {
+
+struct cloudEvent {
     SystemEvent type;
 
     union {

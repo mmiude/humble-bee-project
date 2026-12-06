@@ -20,10 +20,12 @@ Shell::Shell(QueueHandle_t controller_q, QueueHandle_t cloud_q) : controller_que
 
     commandMap = {
         {"HELP", std::bind(&Shell::printHelp, this)},
-        {"WIFI",std::bind(&Shell::sendCredentials, this)},
-        {"SET", std::bind(&Shell::setTime, this)},
+        {"SET",std::bind(&Shell::setInterval, this)},
         {"ADD", std::bind(&Shell::addSchedule, this)},
-        {"GET", std::bind(&Shell::getCurrentPicoTime, this)}
+        {"TIME", std::bind(&Shell::getCurrentPicoTime, this)},
+        {"TRANSMIT", std::bind(&Shell::transmitData, this)},
+        {"EVENTS", std::bind(&Shell::requestCurrentSchedulingEvents, this)},
+        {"CALIBRATE", std::bind(&Shell::startSensorCalibProcess, this)}
     };
 
 }
@@ -34,7 +36,12 @@ void Shell::task_runner(void *params) {
 }
 
 void Shell::run() {
-    std::string line;
+    std::string line{};
+    //vTaskDelay(pdMS_TO_TICKS(20));
+    while (true) {
+        int ch = getchar_timeout_us(10);
+        if (ch == PICO_ERROR_TIMEOUT) break;
+    }
 
     std::cout << "\n=====================================\n";
     std::cout << " Shell ready\n";
@@ -82,36 +89,36 @@ std::string Shell::promptString(const std::string &prompt) {
 void Shell::processLine(const std::string &line) {
     if (const auto command = commandMap.find(line); command != commandMap.end()) {
         command->second();
-    } else std::cout << "Unknown command. Type 'HELP' for syntax.\n";
+    } else std::cout << "[SHELL]: Unknown command. Type 'HELP' for syntax.\n";
 }
 
-void Shell::setTime() const {
-    cloudCommand data{};
-    data.type = SystemEvent::CELLULAR_MODULE;
-    xQueueSendToBack(cloud_queue, &data, 0);
+void Shell::setInterval() const {
+    controllerEvent data{};
+    uint32_t interval = 0;
+    std::string sec = promptString("Give new sending interval (seconds): ");
+    auto ec = std::from_chars(sec.data(), sec.data() + sec.size(), interval);
+    if (ec.ec == std::errc()) {
+        data = {.type = SystemEvent::SET_INTERVAL, .time = interval};
+        //printf("Sending new interval: %lu\n", interval);
+        xQueueSendToBack(controller_queue, &data, 0);
+    }
+    else printf("[ERROR]: Failed to send new interval time. Please try again. Integers only\n");
 }
 
-void Shell::sendCredentials() {
-    const std::string ssid = promptString("Enter SSID: ");
-    const std::string pwd = promptString("Enter PWD: ");
-    cloudCommand data{};
-    data.type = SystemEvent::WIFI_CREDENTIALS;
-    snprintf(data.credentials.ssid, sizeof(data.credentials.ssid), "%s", ssid.c_str());
-    snprintf(data.credentials.pwd, sizeof(data.credentials.pwd), "%s", pwd.c_str());
-    xQueueSendToBack(cloud_queue, &data, 0); // testing to set the time using wi-fi connection
+void Shell::transmitData() {
+    controllerEvent data = {.type = SystemEvent::REQUEST_TRANSMIT, .time = 0};
+    xQueueSendToBack(controller_queue, &data, 0);
 }
 
 void Shell::getCurrentPicoTime() {
-    cloudCommand data{};
+    char buffer[64];
     uint32_t epoch_seconds = PicoClock::getUtcEpoch();
-    std::cout << "current pico time in epoch seconds: " << epoch_seconds << std::endl;
+    //std::cout << "current pico time in epoch seconds: " << epoch_seconds << std::endl;
     if (const auto t = PicoClock::getUtcTm(); t != std::nullopt) {
         const std::tm tm = t.value();
-        if (std::strftime(data.buffer, sizeof(data.buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
-            std::cout << "Pico time: " << data.buffer << std::endl;
+        if (std::strftime(buffer, sizeof(buffer), "%d-%m-%Y %H:%M:%S", &tm)) {
+            std::cout << "Pico time: " << buffer << std::endl;
         }
-        data.type = SystemEvent::GET_TIME;
-        xQueueSendToBack(cloud_queue, &data, 0);
     }
 }
 
@@ -123,31 +130,42 @@ void Shell::addSchedule() {
 
     while (true) {
         line.clear();
-        if (added_events.size() <  MAX_SCHEDULING_EVENTS_PER_BATCH) {
-            line = promptString(R"(Enter start and end time ("year/month/day_hour:min-day_hour:min") or "q" to quit: )");
-            if (line == "q") break;
-            checkSchedulingLine(line, added_events);
-        } else {
-            std::cout << "scheduling entries full. sending forward. " << "\n";
+        line = promptString(R"(Enter start and end time ("year/month/day_hour:min-day_hour:min") or "q" to quit: )");
+        if (line == "q") {
+            controllerEvent data = {.type = SystemEvent::ALL_EVENTS_RECEIVED, .time = 0};
+            xQueueSendToBack(controller_queue, &data, 0);
             break;
         }
+        checkSchedulingLine(line);
         vTaskDelay(pdMS_TO_TICKS(200));
      }
+}
 
-    systemCommand cmd = {.type = SystemEvent::UPDATE_SCHEDULE, .schedule = {.scheduleId = 0, .eventCount = added_events.size(), .events{}}};
-    for (auto index = 0; const auto &e : added_events) {
-        cmd.schedule.events[index++] = e;
-    }
-    xQueueSendToBack(controller_queue, &cmd, 0);
+void Shell::requestCurrentSchedulingEvents() {
+    controllerEvent data = {.type = SystemEvent::REQUEST_CURRENT_EVENTS, .time = 0};
+    xQueueSendToBack(controller_queue, &data, 0);
+}
+
+void Shell::startSensorCalibProcess() {
+    controllerEvent data = {.type = SystemEvent::CALIBRATE_CO2_SENSOR, .time = 0};
+    xQueueSendToBack(controller_queue, &data, 0);
 }
 
 void Shell::printHelp() {
-    cloudCommand data{};
-    data.type = SystemEvent::DISCONNECT;
-    xQueueSendToBack(cloud_queue, &data, 0);
+    std::cout << "\n========================================================================\n";
+    std::cout << "                           HELP CENTER\n";
+    std::cout << " Commands available:\n";
+    std::cout << "========================================================================\n";
+    std::cout << " 'SET'      -   set new data transmit interval\n";
+    std::cout << " 'ADD'      -   add new scheduling event(s)\n";
+    std::cout << " 'TIME'     -   print Pico's current RTC clock time\n";
+    std::cout << " 'TRANSMIT' -   transmit sensor data and fetch latest events from cloud\n";
+    std::cout << " 'EVENTS'   -   print pending events\n";
+    std::cout << " 'CALIBRATE'-   start calibration process of the co2 sensor\n";
+    std::cout << "========================================================================\n";
 }
 
-void Shell::checkSchedulingLine(const std::string &line, std::vector<scheduleEvents> &events) {
+void Shell::checkSchedulingLine(const std::string &line) {
 
     int yy{}, mo{}, day_s{}, hour_s{}, min_s{}, day_e{}, hour_e{}, min_e{};
     int parsed = sscanf(line.c_str(), "%d/%d/%d_%d:%d-%d_%d:%d", &yy, &mo, &day_s, &hour_s, &min_s, &day_e, &hour_e, &min_e);
@@ -156,13 +174,18 @@ void Shell::checkSchedulingLine(const std::string &line, std::vector<scheduleEve
         uint32_t start_epoch = convertToEpoch(yy, mo, day_s, hour_s - 2, min_s);
         uint32_t end_epoch = convertToEpoch(yy, mo, day_e, hour_e - 2, min_e);
 
-        if (end_epoch <= start_epoch) std::cout << "\n[ERROR] End time must be after start time!\n";
+        if (end_epoch <= start_epoch) std::cout << "\n[ERROR]: End time must be after start time!\n";
         else {
-            scheduleEvents event = {.start = start_epoch, .end = end_epoch};
-            events.push_back(event);
+            controllerEvent data = {.type = SystemEvent::COLLECTION_ON, .time = start_epoch};
+            if (xQueueSendToBack(controller_queue, &data, 0) != pdTRUE) {
+                printf("[ERROR]: cloud_q full -> dropped scheduling event.\n");
+            }
+            data = {.type = SystemEvent::COLLECTION_OFF, .time = end_epoch};
+            if (xQueueSendToBack(controller_queue, &data, 0) != pdTRUE) {
+                printf("[ERROR]: cloud_q full -> dropped scheduling event.\n");
+            }
         }
-
-    } else std::cout << "[ERROR] while parsing line: " << line << "\n";
+    } else std::cout << "[ERROR]: while parsing line: " << line << "\n";
 }
 
 uint32_t Shell::convertToEpoch(int year, int month, int day, int hour, int min) {
