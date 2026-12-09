@@ -128,7 +128,10 @@ void SystemController::run() {
 
 void SystemController::checkNextEvent() {
 
-    if (events.empty()) printf("[INFO]: No more scheduling events pending.\n");
+    if (events.empty()) {
+        printf("[INFO]: No more scheduling events pending.\n");
+        motorController->setPollenCollectionOn(false);
+    }
 
     else {
         uint32_t currentTime = PicoClock::getUtcEpoch();
