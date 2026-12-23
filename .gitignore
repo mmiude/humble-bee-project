@@ -71,3 +71,14 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Web / Node.js
+node_modules/
+.idea/
+
+# Runtime state files
+humble-bee-web/message.json
+humble-bee-web/schedules.json
+humble-bee-web/config.json
+
+

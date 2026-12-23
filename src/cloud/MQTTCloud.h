@@ -43,9 +43,9 @@ private:
     std::vector<std::string> sub_topics;
     std::vector<std::string> pub_topics;
 
-    bool latestScheduleReceived;
-    bool latestIntervalReceived;
-    bool latestCommandsReceived;
+    bool latestScheduleReceived; // not in use anymore?
+    bool latestIntervalReceived; // not in use anymore?
+    bool latestCommandsReceived; // not in use anymore?
 
     bool connect();
     bool init();
