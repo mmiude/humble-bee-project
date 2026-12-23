@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>HumbleBee - Remote Pollen Collecting & Hive Monitoring</title>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 1000px; margin: 20px auto; padding: 0 15px; background: #fce7f3; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .dashboard { display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
+        .card { background: white; padding: 20px; border-radius: 10px; flex: 1; min-width: 260px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .card h3 { margin: 0 0 12px 0; color: #555; font-size: 0.9rem; text-transform: uppercase; }
+        .value { font-size: 2.2rem; font-weight: bold; color: #222; }
+        .controls { margin-bottom: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
+        button { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+        .btn-primary { background: #2563eb; color: white; }
+        .btn-primary:hover { background: #1d4ed8; }
+        .btn-secondary { background: #e2e8f0; color: #1e293b; }
+        .btn-secondary:hover { background: #cbd5e1; }
+        .btn-teal { background: #0d9488; color: white; }
+        .btn-teal:hover { background: #0f766e; }
+        .btn-cmd { background: #a855f7; color: white; }
+        .btn-cmd:hover { background: #9333ea; }
+
+        .inline-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .inline-group label { font-weight: 600; color: #334155; font-size: 0.95rem; }
+        .inline-group select { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
+
+        /* Red / Green Calibration Status Ball */
+        .cal-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: #334155;
+        }
+        .status-ball {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: #dc2626;
+            box-shadow: 0 0 8px rgba(220, 38, 38, 0.65);
+            transition: background-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .status-ball.calibrated {
+            background-color: #16a34a;
+            box-shadow: 0 0 8px rgba(22, 163, 74, 0.65);
+        }
+
+        #calendar { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>HumbleBee Monitoring</h1>
+    <div style="text-align: right; font-size: 0.9rem;">
+        <div id="last-updated" style="color: #FF69B4;">Waiting for boot info...</div>
+        <div id="device-ack" style="color: #0d9488; font-weight: 600; margin-top: 4px;">No recent device ack</div>
+    </div>
+</header>
+
+<main>
+    <!-- Sensor Cards -->
+    <div class="dashboard">
+        <div class="card">
+            <h3>CO2 Level</h3>
+            <div class="value"><span id="co2-val">--</span> <small style="font-size: 1rem;">ppm</small></div>
+        </div>
+        <div class="card">
+            <h3>Bee Count</h3>
+            <div class="value"><span id="bee-val">--</span> <small style="font-size: 1rem;">bees</small></div>
+        </div>
+    </div>
+
+    <!-- Reporting Interval & Calibration Row -->
+    <div class="dashboard">
+        <div class="card">
+            <h3>Data Sending Interval</h3>
+            <div class="inline-group">
+                <label for="interval-select">Send every:</label>
+                <select id="interval-select">
+                    <option value="120">2 mins</option>
+                    <option value="300">5 mins</option>
+                    <option value="900">15 mins</option>
+                    <option value="1800">30 mins</option>
+                    <option value="3600" selected>1 hour</option>
+                    <option value="21600">6 hours</option>
+                    <option value="43200">12 hours (Twice a day)</option>
+                    <option value="86400">24 hours (Once a day)</option>
+                </select>
+                <button class="btn-teal" id="btn-reporting">Set Interval</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>System Calibration</h3>
+            <div class="inline-group">
+                <div class="cal-status">
+                    <span class="status-ball" id="cal-ball"></span>
+                    <span id="cal-text">Not Calibrated</span>
+                </div>
+                <button class="btn-cmd" id="btn-calibrate">Calibrate</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schedule Controls -->
+    <div class="controls">
+        <button class="btn-primary" id="btn-send">Send Schedules to Device</button>
+        <button class="btn-secondary" id="btn-clear">Clear All</button>
+    </div>
+
+    <!-- Calendar -->
+    <div id="calendar"></div>
+</main>
+
+<script>
+    let calendar;
+    let intervalInitialized = false;
+
+    // 1. Fetch latest CO2, Bee count, Calibration status, and Interval from Node.js backend
+    async function updateSensors() {
+        try {
+            const res = await fetch('/api/sensors');
+            const data = await res.json();
+
+            document.getElementById('co2-val').innerText = data.co2;
+            document.getElementById('bee-val').innerText = data.bees;
+
+            if (data.lastUpdated) {
+                document.getElementById('last-updated').innerText = `${data.lastUpdated}`;
+            }
+            if (data.lastAck) {
+                document.getElementById('device-ack').innerText = `Dev: ${data.lastAck}`;
+            }
+
+            // Update Red/Green Calibration Ball
+            const calBall = document.getElementById('cal-ball');
+            const calText = document.getElementById('cal-text');
+            if (data.isCalibrated) {
+                calBall.classList.add('calibrated');
+                calText.innerText = 'Calibrated';
+            } else {
+                calBall.classList.remove('calibrated');
+                calText.innerText = data.pendingCalibration ? 'Pending Calibration...' : 'Not Calibrated';
+            }
+
+            // Sync dropdown to saved interval on initial load
+            if (!intervalInitialized && data.intervalSec) {
+                document.getElementById('interval-select').value = String(data.intervalSec);
+                intervalInitialized = true;
+            }
+        } catch (err) {
+            console.error('Failed to fetch sensors:', err);
+        }
+    }
+
+    // 2. Initialize Calendar & Load Saved Schedules
+    document.addEventListener('DOMContentLoaded', async () => {
+        const calendarEl = document.getElementById('calendar');
+
+        let initialEvents = [];
+        try {
+            const res = await fetch('/api/schedules');
+            const saved = await res.json();
+            initialEvents = saved.map(item => ({
+                title: 'Pollen Collection ON',
+                start: new Date(item.on * 1000),
+                end: new Date(item.off * 1000),
+                backgroundColor: '#16a34a',
+                borderColor: '#15803d'
+            }));
+        } catch (err) {
+            console.error('Could not load saved schedules:', err);
+        }
+
+        calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'timeGridWeek',
+            firstDay: 1,
+            selectable: true,
+            editable: true,
+            slotDuration: '00:15:00',
+            snapDuration: '00:05:00',
+            slotLabelInterval: '01:00',
+            allDaySlot: false,
+            events: initialEvents,
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek'
+            },
+            select: (info) => {
+                calendar.addEvent({
+                    title: 'Pollen Collection ON',
+                    start: info.start,
+                    end: info.end,
+                    backgroundColor: '#16a34a',
+                    borderColor: '#15803d'
+                });
+                calendar.unselect();
+            },
+            eventClick: (info) => {
+                if (confirm('Delete this schedule block?')) {
+                    info.event.remove();
+                }
+            }
+        });
+
+        calendar.render();
+
+        updateSensors();
+        setInterval(updateSensors, 5000);
+    });
+
+    // 3. Send calibration command
+    document.getElementById('btn-calibrate').addEventListener('click', async () => {
+        if (!confirm('Start sensor calibration on the hive?')) return;
+
+        try {
+            const res = await fetch('/api/calibrate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command: 'calibrate' })
+            });
+
+            if (res.ok) {
+                await updateSensors();
+                alert('Calibration command queued/sent to the hive!');
+            } else {
+                alert('Failed to send calibration command.');
+            }
+        } catch (err) {
+            console.error('Calibration request error:', err);
+            alert('Error communicating with the server.');
+        }
+    });
+
+    // 4. Clear Calendar
+    document.getElementById('btn-clear').addEventListener('click', () => {
+        if (confirm('Clear all schedules?')) {
+            calendar.getEvents().forEach(ev => ev.remove());
+        }
+    });
+
+    // 5. Send Epoch Schedules to Node.js -> MQTT
+    document.getElementById('btn-send').addEventListener('click', async () => {
+        const scheduleList = calendar.getEvents()
+            .map(ev => ({
+                on: Math.floor(ev.start.getTime() / 1000),
+                off: Math.floor(ev.end.getTime() / 1000)
+            }))
+            .sort((a, b) => a.on - b.on);
+
+        const res = await fetch('/api/schedules', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(scheduleList)
+        });
+
+        if (res.ok) {
+            alert(`Saved and sent ${scheduleList.length} schedule blocks to the hive!`);
+        } else {
+            alert('Error sending schedules to server.');
+        }
+    });
+
+    // 6. Send Interval (in seconds) to Node.js
+    document.getElementById('btn-reporting').addEventListener('click', async () => {
+        const intervalSec = parseInt(document.getElementById('interval-select').value, 10);
+
+        try {
+            const res = await fetch('/api/reporting', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ intervalSec })
+            });
+
+            if (res.ok) {
+                intervalInitialized = true;
+                alert(`Reporting interval set to every ${intervalSec / 60} mins (${intervalSec} s).`);
+            } else {
+                alert('Failed to update reporting interval.');
+            }
+        } catch (err) {
+            console.error('Reporting request error:', err);
+            alert('Error communicating with the server.');
+        }
+    });
+</script>
+</body>
+</html>
