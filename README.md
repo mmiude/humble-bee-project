@@ -54,7 +54,7 @@ The firmware is built using **C and C++** with an **Object-Oriented Programming 
 ### Communication Protocols
 * **MQTT over TLS (4G) / TCP/IP (Wi-Fi):** Primary protocol for publishing sensor data and receiving commands/schedule events from the server, with TLS encryption enabled when communicating over the 4G module.
 * **I2C:** Interface for communicating with the SCD30 CO₂ sensor.
-* **UART:** Serial interface to control the A7470G 4G module (including `+CLKK` for time sync).
+* **UART:** Serial interface to control the A7470G 4G module.
 * **GPIO / Digital Interrupts:** Reading pulses from the optoforks (TCST1103 and OPB814WZ) and driving the ULN2003A stepper drivers.
 
 ### Event-Driven Workflow
@@ -87,8 +87,8 @@ For Prototype v1 development and testing:
 For on-site debugging and testing, first prototype includes an interactive serial shell. From the shell, users can:
 * Trigger manual data transmissions to the cloud.
 * Run sensor calibration routines.
-* Inspect pending scheduling events in the queue.
-* View scheduling events that have been sent to the device.
+* Inspect pending scheduling events.
+* Send new scheduling events. 
 
 ---
 
