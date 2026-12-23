@@ -15,7 +15,7 @@ Welcome to the **HumbleBee** project repository! This repository contains the so
 
 * **🕹️ Remote Control:** Toggle between *Pollen Collection* and *Free Passage* modes on the fly via scheduled events.
 * **🚦 Bee Traffic Monitoring:** Counts bumblebee activity moving through the entrance tubes.
-* **💨 Air Quality (CO₂) Monitoring:** Keeps an eye on indoor hive CO₂ levels for happy, healthy bees.
+* **💨 Air Quality (CO₂) Monitoring:** Keeps an eye on in-hive CO₂ levels for happy, healthy bees.
 * **📅 Automated scheduling events:** Scheduling events sent via a calendar-based web interface.
 * **💻 Built-in Debug Shell:** Manually trigger data sending, sensor calibration, and inspect pending scheduling events.
 
